@@ -10,8 +10,8 @@
  * - Freighter: any Stellar wallet extension; it signs transactions and auth
  *   entries, and the key never touches this app.
  */
-import { Asset, contract, Horizon, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
-import { TESTNET, type Deployment, type Signer } from "@openanchor/shared";
+import { Asset, Horizon, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
+import { keypairSigner, TESTNET, type Deployment, type Signer } from "@openanchor/shared";
 
 export type WalletKind = "passkey" | "local" | "freighter";
 
@@ -159,7 +159,7 @@ export async function connectFreighter(): Promise<ActiveWallet> {
 }
 
 function activate(w: StoredWallet, kp?: Keypair): ActiveWallet {
-  if (kp) return { ...w, keypair: kp, signer: contract.basicNodeSigner(kp, TESTNET.passphrase) };
+  if (kp) return { ...w, keypair: kp, signer: keypairSigner(kp) };
   const signer: Signer = {
     signTransaction: async (xdr, opts) => {
       const f = await import("@stellar/freighter-api");

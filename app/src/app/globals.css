@@ -95,8 +95,9 @@ code, .mono { font-family: var(--mono); }
 .dark .stat .k { color: #a3a3a3; }
 .kv { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px; gap: 12px; }
 .kv:last-child { border-bottom: none; }
-.kv .k { color: var(--muted); }
-.kv .v { font-weight: 600; text-align: right; word-break: break-all; }
+.kv .k { color: var(--muted); white-space: nowrap; }
+.kv .v { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.kv .v.mono, .kv .v .mono { word-break: break-all; }
 .note { background: var(--accent-soft); border-radius: 16px; padding: 12px 14px; font-size: 13px; display: flex; gap: 10px; align-items: flex-start; }
 .err { background: #ffe7e5; color: #8c1a12; border-radius: 14px; padding: 12px 14px; font-size: 13px; }
 .progress { height: 6px; background: #3a3a3a; border-radius: 999px; overflow: hidden; }

@@ -6,3 +6,5 @@ node_modules/
 .data/
 dist/
 contracts/**/test_snapshots/
+*.tsbuildinfo
+next-env.d.ts

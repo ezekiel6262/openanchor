@@ -29,7 +29,12 @@ import {
   type TradeView,
 } from "./types.ts";
 
-export type Signer = Pick<contract.ClientOptions, "signTransaction" | "signAuthEntry">;
+type Fn<T> = Extract<T, (...args: never[]) => unknown>;
+/** Function-form signers only (17.x also allows a bare Keypair for signTransaction). */
+export type Signer = {
+  signTransaction?: Fn<contract.ClientOptions["signTransaction"]>;
+  signAuthEntry?: Fn<contract.ClientOptions["signAuthEntry"]>;
+};
 
 export interface ChainOptions {
   deployment: Deployment;
@@ -41,7 +46,7 @@ export interface ChainOptions {
 
 /** Signer for a raw keypair (server, scripts, browser local wallet). */
 export function keypairSigner(kp: Keypair): Signer {
-  return contract.basicNodeSigner(kp, TESTNET.passphrase);
+  return contract.basicNodeSigner(kp, TESTNET.passphrase) as Signer;
 }
 
 const specCache = new Map<string, contract.Spec>();

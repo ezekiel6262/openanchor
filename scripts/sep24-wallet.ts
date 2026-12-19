@@ -16,6 +16,8 @@ import { ensureTrustline, fund, heading, horizon, sleep } from "./lib/env.ts";
 
 const BASE = (process.argv[2] ?? "http://localhost:3000").replace(/\/$/, "");
 const AMOUNT = process.argv[3] ?? "50";
+/** --hosted: leave the hosted page to a person (or a browser test) instead of driving its API. */
+const HOSTED = process.argv.includes("--hosted");
 
 async function json(url: string, init?: RequestInit) {
   const r = await fetch(url, init);
@@ -66,9 +68,12 @@ async function main() {
   });
   console.log(`  ✓ interactive URL: ${start.url}`);
 
-  // What the user does on the hosted page: pick NGN, bank, the best agent.
   const u = new URL(start.url);
   const t = u.searchParams.get("t")!;
+  if (HOSTED) {
+    console.log(`\n  → Open the URL above in a browser, pick an agent and continue there.\n`);
+  } else {
+  // What the user does on the hosted page: pick NGN, bank, the best agent.
   const { agents } = await json(`${BASE}/sep24/interactive/${start.id}/agents?t=${t}&amount=${AMOUNT}&currency=NGN&method=bank`);
   const agent = agents.find((a: { profile?: { bot?: string } }) => a.profile?.bot === "honest");
   await json(`${BASE}/sep24/interactive/${start.id}/submit?t=${t}`, {
@@ -77,9 +82,10 @@ async function main() {
     body: JSON.stringify({ amount: AMOUNT, currency: "NGN", method: "bank", agent: agent.address, payoutDetails: "GTBank 0123456789" }),
   });
   console.log(`  ✓ hosted page: ${AMOUNT} USDC -> NGN by bank with ${agent.name} (bond ${agent.bond})`);
+  }
 
   const poll = async (want: string[], label: string) => {
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < (HOSTED ? 600 : 120); i++) {
       const { transaction } = await json(`${toml.TRANSFER_SERVER_SEP0024}/transaction?id=${start.id}`, { headers: auth });
       if (want.includes(transaction.status)) return transaction;
       if (transaction.status === "error") throw new Error(transaction.message);
@@ -98,8 +104,12 @@ async function main() {
   console.log(`  ✓ ${paid.status}: ${paid.message}`);
 
   // The user checks their bank app, then confirms on the hosted page.
-  const conf = await json(`${BASE}/sep24/interactive/${start.id}/confirm?t=${t}`, { method: "POST" });
-  console.log(`  ✓ user confirmed; release signed by the anchor (escrow funder)   ${explorerTx(conf.hash)}`);
+  if (HOSTED) {
+    console.log("  → waiting for the user to tap \"I've received the money\" on the hosted page");
+  } else {
+    const conf = await json(`${BASE}/sep24/interactive/${start.id}/confirm?t=${t}`, { method: "POST" });
+    console.log(`  ✓ user confirmed; release signed by the anchor (escrow funder)   ${explorerTx(conf.hash)}`);
+  }
   const done = await poll(["completed"], "completed");
   console.log(`  ✓ ${done.status}: ${done.message}`);
   console.log(`    amount_in ${done.amount_in} USDC, amount_out ${done.amount_out} ${String(done.amount_out_asset).replace("iso4217:", "")}, fee ${done.amount_fee} USDC, ${done.external_transaction_id}`);
