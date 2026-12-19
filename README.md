@@ -65,6 +65,23 @@ Unbonding takes 7 days, so an agent can't pull their bond out right before a dis
 
 **Tiers:** new agents are Basic, with trades up to 500 USDC. Verified agents (after a SEP-12 KYC check, which the admin sets on testnet) can take up to 10,000. Either way, a trade must fit in the agent's free bond.
 
+### Screens (testnet, Chromium at 390 px)
+
+Cash out: amount, matched agents, agent profile, trade in escrow.
+![Cash out](docs/screens/cash-out-1.png)
+
+Agent paid, passkey-signed QR release, receipt, activity.
+![Release and receipt](docs/screens/cash-out-2.png)
+
+A cheating agent: the arbiter rules for the user, and the escrow is refunded and the bond slashed.
+![Dispute](docs/screens/dispute.png)
+
+The SEP-24 hosted page a third-party wallet opens, from agent choice to completion.
+![SEP-24](docs/screens/sep24-hosted.png)
+
+Agent mode: register with a bond, then accept and mark a request as paid.
+![Agent mode](docs/screens/agent-mode.png)
+
 ## Contracts on testnet
 
 | Contract | ID | wasm sha256 |
