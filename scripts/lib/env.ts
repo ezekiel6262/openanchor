@@ -22,7 +22,10 @@ export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 export const DATA_DIR = resolve(ROOT, ".data");
 export const KEYS_FILE = resolve(DATA_DIR, "keys.json");
 export const DEPLOYMENT_FILE = resolve(ROOT, "deployments/testnet.json");
-export const WASM_DIR = resolve(ROOT, "contracts/target/wasm32v1-none/release");
+/** Fresh build if there is one (npm run build:contracts), else the committed wasm the testnet deployment used. */
+export const WASM_DIR = existsSync(resolve(ROOT, "contracts/target/wasm32v1-none/release/openanchor_escrow.wasm"))
+  ? resolve(ROOT, "contracts/target/wasm32v1-none/release")
+  : resolve(ROOT, "deployments/wasm");
 
 export const rpcServer = new rpc.Server(TESTNET.rpcUrl);
 export const horizon = new Horizon.Server(TESTNET.horizonUrl);

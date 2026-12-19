@@ -8,8 +8,16 @@
     "seed": "tsx seed.ts",
     "demo": "tsx demo.ts",
     "sep24": "tsx sep24-wallet.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "print-env": "tsx print-env.ts"
   },
-  "dependencies": { "@openanchor/shared": "*", "@stellar/stellar-sdk": "^17.5.0" },
-  "devDependencies": { "tsx": "*", "typescript": "*", "@types/node": "*" }
+  "dependencies": {
+    "@openanchor/shared": "*",
+    "@stellar/stellar-sdk": "^17.5.0"
+  },
+  "devDependencies": {
+    "tsx": "*",
+    "typescript": "*",
+    "@types/node": "*"
+  }
 }
