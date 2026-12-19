@@ -191,10 +191,20 @@ function syncFromTrade(trade: TradeView) {
 
 async function pollPayments() {
   const anchor = config.deployment.accounts.anchor;
-  let call = horizon.payments().forAccount(anchor).order("asc").limit(50).join("transactions");
-  if (db.horizonCursor) call = call.cursor(db.horizonCursor);
-  else call = call.cursor("now");
-  const page = await call.call();
+  if (!db.horizonCursor) {
+    // First run: start after the most recent payment, so old ones are ignored.
+    const latest = await horizon.payments().forAccount(anchor).order("desc").limit(1).call();
+    db.horizonCursor = latest.records[0]?.paging_token ?? "0";
+    save();
+  }
+  const page = await horizon
+    .payments()
+    .forAccount(anchor)
+    .order("asc")
+    .limit(50)
+    .join("transactions")
+    .cursor(db.horizonCursor)
+    .call();
   for (const p of page.records) {
     db.horizonCursor = p.paging_token;
     if (p.type !== "payment" || p.to !== anchor) continue;
@@ -283,6 +293,59 @@ export function startSep24Workers() {
   }, 4000);
 }
 
+/** Apply the user's choices from the hosted page and move the flow on. */
+function submitDetails(t: Tx, b: Record<string, unknown>): { status: number; error: string } | undefined {
+  if (t.status !== "incomplete") return { status: 409, error: "already submitted" };
+  const amount = String(b.amount ?? "");
+  const currency = String(b.currency ?? "");
+  const method = String(b.method ?? "") as MethodKey;
+  const a = agents.get(String(b.agent ?? ""));
+  if (!a || !REFERENCE_RATES[currency] || !METHOD[method] || !(Number(amount) >= Number(MIN))) {
+    return { status: 400, error: "amount, currency, method and a valid agent are required" };
+  }
+  if (a.address === t.account) return { status: 400, error: "You can't trade with yourself" };
+  if (toUnits(a.maxTrade) < toUnits(Number(amount).toFixed(7))) {
+    return { status: 400, error: "That agent's free bond no longer covers this amount" };
+  }
+  const q = fxQuote(t.kind === "withdrawal" ? "cash_out" : "cash_in", Number(amount).toFixed(7), currency, a.rateBps);
+  update(t, {
+    amount: Number(amount).toFixed(2),
+    currency,
+    method,
+    agent: a.address,
+    localAmount: q.local,
+    fee: Number(q.fee).toFixed(2),
+    payoutDetails: b.payoutDetails ? String(b.payoutDetails).slice(0, 200) : undefined,
+    status: t.kind === "withdrawal" ? "pending_user_transfer_start" : "pending_anchor",
+    message:
+      t.kind === "withdrawal"
+        ? `Send ${Number(amount).toFixed(2)} USDC with memo ${t.memo}. It goes straight into escrow.`
+        : `Waiting for ${a.name} to lock your USDC in escrow.`,
+  });
+  if (t.kind === "deposit") {
+    openDepositTrade(t).catch((e) => update(t, { status: "error", message: `Agent couldn't lock USDC: ${e.message}` }));
+  }
+  return undefined;
+}
+
+/**
+ * Cash in from the OpenAnchor app itself. Same flow as a SEP-24 deposit:
+ * the agent locks USDC in escrow for the user, the user hands over cash,
+ * the agent releases.
+ */
+export function startCashIn(b: Record<string, unknown>): { id: string; t: string } | { status: number; error: string } {
+  const account = String(b.account ?? "");
+  if (!/^G[A-Z2-7]{55}$/.test(account)) return { status: 400, error: "account required" };
+  const t = createTx("deposit", account, String(b.amount ?? ""));
+  const err = submitDetails(t, b);
+  if (err) {
+    delete txs()[t.id];
+    save();
+    return err;
+  }
+  return { id: t.id, t: t.viewToken };
+}
+
 // ----- router -----
 
 export function sep24Router() {
@@ -357,33 +420,8 @@ export function sep24Router() {
   r.post("/interactive/:id/submit", async (req, res) => {
     const t = viewable(String(req.params.id), req.query.t, res);
     if (!t) return;
-    if (t.status !== "incomplete") return res.status(409).json({ error: "already submitted" });
-    const { amount, currency, method, agent, payoutDetails } = req.body ?? {};
-    const a = agents.get(agent);
-    if (!a || !REFERENCE_RATES[currency] || !METHOD[method as MethodKey] || !(Number(amount) >= Number(MIN))) {
-      return res.status(400).json({ error: "amount, currency, method and a valid agent are required" });
-    }
-    if (toUnits(a.maxTrade) < toUnits(String(amount))) {
-      return res.status(400).json({ error: "That agent's free bond no longer covers this amount" });
-    }
-    const q = fxQuote(t.kind === "withdrawal" ? "cash_out" : "cash_in", String(amount), currency, a.rateBps);
-    update(t, {
-      amount: Number(amount).toFixed(2),
-      currency,
-      method,
-      agent,
-      localAmount: q.local,
-      fee: Number(q.fee).toFixed(2),
-      payoutDetails: payoutDetails ? String(payoutDetails).slice(0, 200) : undefined,
-      status: t.kind === "withdrawal" ? "pending_user_transfer_start" : "pending_anchor",
-      message:
-        t.kind === "withdrawal"
-          ? `Send ${Number(amount).toFixed(2)} USDC with memo ${t.memo}. It goes straight into escrow.`
-          : `Waiting for ${a.name} to lock your USDC in escrow.`,
-    });
-    if (t.kind === "deposit") {
-      openDepositTrade(t).catch((e) => update(t, { status: "error", message: `Agent couldn't lock USDC: ${e.message}` }));
-    }
+    const err = submitDetails(t, req.body ?? {});
+    if (err) return res.status(err.status).json({ error: err.error });
     res.json({ transaction: toJson(t) });
   });
 

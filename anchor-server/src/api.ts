@@ -6,12 +6,11 @@
  */
 import { randomInt } from "node:crypto";
 import { Router } from "express";
-import { Asset, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
+import { Asset, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import {
   submitSignedRelease,
   sha256,
   TESTNET,
-  toUnits,
   type MethodKey,
   type TradeView,
 } from "@openanchor/shared";
@@ -20,6 +19,7 @@ import { rpcServer, send, submitAs } from "./chain.ts";
 import { agents, disputes, lastSync, refreshAgent, refreshTrade, trades } from "./indexer.ts";
 import { match, type Sort } from "./matching.ts";
 import { db, recordTradeTx, save, tradeMeta } from "./store.ts";
+import { startCashIn } from "./sep24.ts";
 
 const HANDSHAKE_TTL_MS = 5 * 60 * 1000;
 const faucetHits = new Map<string, number>();
@@ -168,6 +168,13 @@ export function apiRouter() {
     }
     save();
     res.json({ meta: m });
+  });
+
+  /** Cash in from the app: an agent locks USDC in escrow for this account. */
+  r.post("/cash-in", (req, res) => {
+    const out = startCashIn(req.body ?? {});
+    if ("error" in out) return res.status(out.status).json({ error: out.error });
+    res.json(out);
   });
 
   // ----- QR handshake -----
@@ -331,4 +338,3 @@ export function apiRouter() {
   return r;
 }
 
-export { Keypair, toUnits };

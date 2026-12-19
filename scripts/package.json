@@ -7,6 +7,7 @@
     "deploy": "tsx deploy.ts",
     "seed": "tsx seed.ts",
     "demo": "tsx demo.ts",
+    "sep24": "tsx sep24-wallet.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": { "@openanchor/shared": "*", "@stellar/stellar-sdk": "^17.5.0" },
