@@ -1,0 +1,14 @@
+[package]
+name = "openanchor-tests"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+openanchor-registry = { workspace = true }
+openanchor-escrow = { workspace = true }
+openanchor-disputes = { workspace = true }
