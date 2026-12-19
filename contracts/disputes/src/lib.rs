@@ -113,6 +113,7 @@ pub struct Dispute {
     pub opener: Address,
     pub user: Address,
     pub agent: Address,
+    pub funder: Address,
     pub amount: i128,
     /// Reason code chosen in the app (0 = didn't receive, 1 = received
     /// less, 2 = stopped replying, 3 = other).
@@ -215,7 +216,9 @@ impl Disputes {
         let cfg = Self::config(env.clone());
         let escrow = EscrowClient::new(&env, &cfg.escrow);
         let t = escrow.get_trade(&trade_id);
-        if opener != t.user && opener != t.agent {
+        // The funder counts as a party: on SEP-24 cash outs it is the anchor
+        // account acting for a wallet user who can't sign Soroban calls.
+        if opener != t.user && opener != t.agent && opener != t.funder {
             panic_with_error!(&env, Error::NotAParty);
         }
         escrow.freeze(&trade_id);
@@ -234,6 +237,7 @@ impl Disputes {
             opener: opener.clone(),
             user: t.user,
             agent: t.agent,
+            funder: t.funder,
             amount: t.amount,
             reason,
             evidence,
@@ -257,7 +261,7 @@ impl Disputes {
     pub fn submit_evidence(env: Env, trade_id: u64, party: Address, hash: BytesN<32>) {
         party.require_auth();
         let mut d = Self::load(&env, trade_id);
-        if party != d.user && party != d.agent {
+        if party != d.user && party != d.agent && party != d.funder {
             panic_with_error!(&env, Error::NotAParty);
         }
         if d.ruling != Ruling::Pending {

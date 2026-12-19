@@ -1,0 +1,21 @@
+{
+  "name": "@openanchor/anchor-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --ignore '../app/**' src/server.ts",
+    "start": "NODE_ENV=production tsx src/server.ts",
+    "start:api": "SERVE_APP=0 tsx src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@openanchor/shared": "*",
+    "@stellar/stellar-sdk": "^17.5.0",
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "jose": "^6.0.0"
+  },
+  "devDependencies": { "@types/cors": "*", "@types/express": "*", "@types/node": "*", "tsx": "*", "typescript": "*" }
+}

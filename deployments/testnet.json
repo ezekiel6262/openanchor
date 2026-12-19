@@ -1,0 +1,38 @@
+{
+  "network": "testnet",
+  "deployedAt": "2026-12-19T16:49:21.743Z",
+  "asset": {
+    "code": "USDC",
+    "issuer": "GB23CQOBHS63QTTHUD3GGO4VBHJAZZDOQO52SEEX3DYK7QI5PIXCU5JE",
+    "contractId": "CDRNC3SBIM7S7MOADTJGIJ7OX3BE3MXMG6H4BUGLUBCGC6P2Q7QSI4JC",
+    "decimals": 7
+  },
+  "contracts": {
+    "registry": "CAEX4X2YCEYV6D3L7D4F24RLLNMXEKNC2HXWUZIFAUQTSHE74FT6EWCB",
+    "escrow": "CBAELAFAM5K5NQGQEFGYG4BBYPNZDOY4I2WZMJACQHSVU7E65XZNA2GA",
+    "disputes": "CA4JHPHQPCCYKRO2T65KDV36FIJ3CZBUOVWEUOBAVD67DOW5HGAAF5HT"
+  },
+  "accounts": {
+    "admin": "GDC5YIQBJBDFNEVTUJM2HVWJFIXURVGRNY6RUBBMYDGRWBNME6G4OUAM",
+    "arbiter": "GC4CKVKYI73UH7GIOJONZ4EVGXGMAKJHLPQYBUCTFCSDEJKTZJHBS2QR",
+    "anchor": "GBNN5DZ4AM37XQCUHL4FXK3S5YJHSVVCBHSPDZLCLE53OMMTHZSFOUSZ"
+  },
+  "limits": {
+    "basic": "500",
+    "verified": "10000",
+    "unbondingSecs": 604800,
+    "evidenceSecs": 86400
+  },
+  "txs": {
+    "deploy_usdc_sac": "239963dad6bc22f6f63fbee595ec74f06279b434462eede70c96f68134043618",
+    "mint_anchor": "ba563480884e20015d84cd909891a63b3f926d6421228eacf6e42eedf9d2b4bd",
+    "upload_registry": "52bd1019e04fd7ae2f5f7ccc21f55139913fa54fa7d6359e599f864feb53dc91",
+    "upload_escrow": "2f5d597f31a0e213ad1fe5747fbd1fc363b16728484f726d990270a50aa80807",
+    "upload_disputes": "436408ac4e9b8cd01c359f2c38aec7dc685588ad31e376065ab5c7479b5b3306",
+    "create_registry": "c4625889f667bbb352a291cf132d203c7213de4740bbb7d57bbf02f1d862691f",
+    "create_escrow": "27422245eb078ad7b55aca94cb670f0701c079df24e8066c49b51855e8283c8b",
+    "create_disputes": "06a6c44c58c00432644f5399e20979b8e2247c993ea9ae2588de2f733981f5ab",
+    "registry_set_operators": "611c86b67ea03de86f2873e2b9a9a9a9138183fc7c55d18bbd0a5b39681e34a1",
+    "escrow_set_disputes": "50b9fefd46cc6594bd93e9eadd1c9ec598890263e80a3bf35820555a5697336a"
+  }
+}

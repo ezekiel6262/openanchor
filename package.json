@@ -1,0 +1,19 @@
+{
+  "name": "openanchor",
+  "private": true,
+  "description": "Anyone can be an anchor: a bonded peer-to-peer ramp network on Stellar.",
+  "workspaces": ["packages/*", "anchor-server", "app", "scripts"],
+  "scripts": {
+    "test:contracts": "cd contracts && cargo test",
+    "build:contracts": "cd contracts && stellar contract build",
+    "deploy": "npm run -w scripts deploy",
+    "seed": "npm run -w scripts seed",
+    "demo": "npm run -w scripts demo",
+    "dev": "npm run -w anchor-server dev",
+    "build": "npm run -w app build",
+    "start": "npm run -w anchor-server start",
+    "typecheck": "npm run -ws --if-present typecheck",
+    "test": "npm run test:contracts && npm run -ws --if-present test"
+  },
+  "engines": { "node": ">=20" }
+}

@@ -683,3 +683,54 @@ fn reputation_accumulates_across_trades() {
     assert_eq!(w.escrow.trade_count(), 4);
     assert_eq!(w.registry.list_agents().len(), 1);
 }
+
+#[test]
+fn anchor_funded_cash_out_refunds_the_wallet_user() {
+    // SEP-24 path: the wallet pays the anchor account, which funds the escrow
+    // for the user. Refunds and dispute payouts go straight to the user.
+    let w = setup();
+    let agent = w.agent(1_000 * USDC, Tier::Basic);
+    let anchor = w.funded(1_000 * USDC);
+    let user = w.funded(0);
+    let id = w.escrow.open_trade(
+        &Kind::CashOut,
+        &anchor,
+        &user,
+        &agent,
+        &(100 * USDC),
+        &METHOD_BANK,
+        &50,
+        &w.hash(1),
+        &WINDOW,
+    );
+    w.escrow.accept(&id);
+    // The anchor (funder) can open the dispute on the user's behalf.
+    w.disputes.open_dispute(&id, &anchor, &0, &None);
+    w.disputes.submit_evidence(&id, &anchor, &w.hash(3));
+    w.disputes.rule(&id, &true);
+    assert_eq!(w.usdc.balance(&user), 200 * USDC);
+    assert_eq!(w.usdc.balance(&anchor), 900 * USDC);
+}
+
+#[test]
+fn anchor_funded_cash_out_releases_on_anchor_signature() {
+    let w = setup();
+    let agent = w.agent(1_000 * USDC, Tier::Basic);
+    let anchor = w.funded(1_000 * USDC);
+    let user = w.funded(0);
+    let before = w.usdc.balance(&agent);
+    let id = w.escrow.open_trade(
+        &Kind::CashOut,
+        &anchor,
+        &user,
+        &agent,
+        &(100 * USDC),
+        &METHOD_BANK,
+        &50,
+        &w.hash(1),
+        &WINDOW,
+    );
+    w.escrow.release(&id);
+    assert_eq!(w.env.auths()[0].0, anchor);
+    assert_eq!(w.usdc.balance(&agent), before + 100 * USDC);
+}

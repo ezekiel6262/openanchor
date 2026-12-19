@@ -1,0 +1,14 @@
+{
+  "name": "@openanchor/scripts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "tsx deploy.ts",
+    "seed": "tsx seed.ts",
+    "demo": "tsx demo.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": { "@openanchor/shared": "*", "@stellar/stellar-sdk": "^17.5.0" },
+  "devDependencies": { "tsx": "*", "typescript": "*", "@types/node": "*" }
+}
