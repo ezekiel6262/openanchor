@@ -228,7 +228,28 @@ deployments/        testnet.json (ids, accounts, txs), agent profiles, demo run,
 
 ## Hosting
 
-The server is one stateful Node process: the indexer, bot workers, and a JSON store in `DATA_DIR`. Use a host that runs a long-lived container, such as Render, Fly.io or Railway. Serverless platforms like Vercel won't work.
+### Vercel (one project: app, API and SEP endpoints)
+
+The Express anchor also runs inside the Next.js app, behind a catch-all route (`app/src/app/anchor/[...path]`). `next.config.mjs` rewrites `/api`, `/auth`, `/sep24`, `/sep38`, `/.well-known` and `/health` to it, so one deployment is the whole anchor.
+
+- **State** lives in one private Vercel Blob document (`openanchor/store.json`), written with conditional writes and merged per record, so concurrent function instances don't lose each other's changes. Evidence files sit in their own blobs.
+- **Background work** (indexing, bot agents, SEP-24 payment watching, deposit payouts) runs right after each response. Wallets and the app poll while a trade is in flight, so bots react within a few seconds while someone is watching. A daily cron (`app/vercel.json` → `/api/cron`) is the backstop.
+
+Setup:
+
+1. Import the repo in Vercel with **Root Directory `app`**. The framework is Next.js; the install command comes from `app/vercel.json`.
+2. Create a **Blob store** (Storage → Blob, private) and connect it to the project. This sets `BLOB_READ_WRITE_TOKEN`.
+3. Add the secrets as environment variables: `npm run -w scripts print-env -- https://your-project.vercel.app`. `PUBLIC_URL` is optional on Vercel, because the production domain is picked up automatically.
+4. Deploy, then run `npm run -w scripts sep24 -- https://your-project.vercel.app` (add `--deposit` for a cash-in).
+
+Hobby plan notes:
+
+- Blob operations are metered: reads are throttled and the store is written only when something changed.
+- Cron runs at most daily.
+
+### Any container host
+
+The same server runs as one long-lived Node process, with timers in place of the request-driven ticks and a JSON file in `DATA_DIR`:
 
 ```bash
 docker build -t openanchor .
@@ -236,7 +257,25 @@ npm run -w scripts print-env -- https://your-domain > .env.host   # testnet keys
 docker run -p 3000:3000 -v openanchor-data:/data --env-file .env.host openanchor
 ```
 
-`print-env` outputs `PUBLIC_URL`, `ANCHOR_SECRET`, `SEP10_SECRET`, `ARBITER_SECRET`, `JWT_SECRET`, `BOT_AGENT_SECRETS` and `ARBITER_TOKEN`. Put them in your host's secret settings. Useful knobs: `BOT_DELAY_MS` (how long the bot agents wait before acting, default 4000), `AGENT_BOT=0`, `FAUCET_AMOUNT`, `HOME_DOMAIN`.
+`print-env` outputs:
+
+- `PUBLIC_URL`
+- `ANCHOR_SECRET`
+- `SEP10_SECRET`
+- `ARBITER_SECRET`
+- `JWT_SECRET`
+- `BOT_AGENT_SECRETS`
+- `ARBITER_TOKEN`
+
+Put them in your host's secret settings.
+
+Useful knobs:
+
+- `BOT_DELAY_MS`: how long the bot agents wait before acting (default 4000)
+- `AGENT_BOT=0`
+- `FAUCET_AMOUNT`
+- `HOME_DOMAIN`
+- `CRON_SECRET`: Vercel sends it to the cron route
 
 ## Limits and roadmap
 
