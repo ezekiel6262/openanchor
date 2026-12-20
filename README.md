@@ -137,7 +137,7 @@ These are from `npm run demo`, as recorded in [`deployments/demo-run.json`](depl
 You need Node 22 and npm. No Rust is needed: the deploy script uses the committed wasm unless you rebuild it. On a fresh clone we timed install 8 s (warm npm cache), deploy 75 s, seed 150 s and build 5 s.
 
 ```bash
-git clone <this repo> openanchor && cd openanchor
+git clone https://github.com/ezekiel6262/openanchor && cd openanchor
 npm install                 # under a minute
 npm run deploy              # ~1 min: Friendbot-funds new keys, deploys USDC + the 3 contracts, writes deployments/testnet.json
 npm run seed                # ~2.5 min: a demo user and 5 bonded agents (Lagos and Accra)

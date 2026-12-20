@@ -6,7 +6,7 @@ import { Logo } from "@/components/ui";
 import { api } from "@/lib/api";
 import "./landing.css";
 
-const REPO = process.env.NEXT_PUBLIC_REPO_URL;
+const REPO = process.env.NEXT_PUBLIC_REPO_URL ?? "https://github.com/ezekiel6262/openanchor";
 
 const STEPS = [
   { title: "Pick an amount", body: "Open any Stellar wallet, tap withdraw, and enter how much USDC you want to turn into local money." },
