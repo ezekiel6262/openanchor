@@ -15,6 +15,7 @@ import { sep1Router } from "./sep1.ts";
 import { sep10Router } from "./sep10.ts";
 import { sep24Router, startSep24Workers } from "./sep24.ts";
 import { sep38Router } from "./sep38.ts";
+import { syncStore } from "./store.ts";
 
 export function createApp() {
   const app = express();
@@ -35,12 +36,13 @@ export function createApp() {
 }
 
 async function main() {
+  await syncStore();
   const app = createApp();
 
   if (config.serveApp) {
     const { default: next } = await import("next");
     const dev = process.env.NODE_ENV !== "production";
-    const web = next({ dev, dir: resolve(ROOT, "app") });
+    const web = next({ dev, dir: resolve(/*turbopackIgnore: true*/ ROOT, "app") });
     await web.prepare();
     const handle = web.getRequestHandler();
     app.all("/{*path}", (req, res) => handle(req, res));

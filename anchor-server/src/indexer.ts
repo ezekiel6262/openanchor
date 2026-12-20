@@ -53,7 +53,7 @@ export async function refreshTrade(id: number): Promise<TradeView> {
   return t;
 }
 
-async function sync() {
+export async function sync() {
   const { registry, escrow } = await reader();
   const list: string[] = (await registry.list_agents()).result;
   await Promise.all(list.map((a) => refreshAgent(a).catch((e) => console.warn("agent", a, e.message))));
@@ -70,6 +70,20 @@ async function sync() {
   }
   lastSync = Date.now();
   events.emit("synced");
+}
+
+let inflight: Promise<void> | undefined;
+/**
+ * Serverless: make sure the cache is at most `maxAgeMs` old before answering.
+ * Concurrent callers share one sync. A cold instance waits for the first one;
+ * after that we answer from the cache and refresh it (never more than one at a time).
+ */
+export async function ensureSynced(maxAgeMs = 4000): Promise<void> {
+  if (Date.now() - lastSync < maxAgeMs) return;
+  inflight ??= sync()
+    .catch((e) => console.warn("indexer:", (e as Error).message))
+    .finally(() => (inflight = undefined));
+  if (!lastSync) await inflight;
 }
 
 export function startIndexer(intervalMs = 5000) {

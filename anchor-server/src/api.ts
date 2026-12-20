@@ -18,12 +18,18 @@ import { config } from "./config.ts";
 import { rpcServer, send, submitAs } from "./chain.ts";
 import { agents, disputes, lastSync, refreshAgent, refreshTrade, trades } from "./indexer.ts";
 import { match, type Sort } from "./matching.ts";
-import { db, recordTradeTx, save, tradeMeta } from "./store.ts";
+import { db, files, recordTradeTx, save, tradeMeta, type Evidence } from "./store.ts";
 import { startCashIn } from "./sep24.ts";
+import { backgroundTick } from "./runtime.ts";
 
 const HANDSHAKE_TTL_MS = 5 * 60 * 1000;
-const faucetHits = new Map<string, number>();
 const isG = (s: unknown): s is string => typeof s === "string" && /^G[A-Z2-7]{55}$/.test(s);
+
+/** Evidence as stored, plus its file (kept in a separate blob) when it has one. */
+async function withFile(e: Evidence): Promise<Evidence> {
+  if (!e.hasFile || e.fileDataUrl) return e;
+  return { ...e, fileDataUrl: (await files.get(e.hash).catch(() => undefined)) ?? undefined };
+}
 
 function tradeJson(t: TradeView) {
   const meta = db.tradeMeta[String(t.id)] ?? {};
@@ -230,7 +236,7 @@ export function apiRouter() {
   // ----- evidence -----
 
   /** Store an evidence file off-chain; the app then posts its hash on-chain. */
-  r.post("/evidence", (req, res) => {
+  r.post("/evidence", async (req, res) => {
     const { tradeId, party, text, fileName, fileDataUrl } = req.body ?? {};
     if (!Number(tradeId) || !isG(party)) return res.status(400).json({ error: "tradeId and party are required" });
     if (fileDataUrl && String(fileDataUrl).length > 1_500_000) return res.status(413).json({ error: "file too large (1 MB max)" });
@@ -242,27 +248,35 @@ export function apiRouter() {
       party,
       text: String(text ?? "").slice(0, 4000),
       fileName,
-      fileDataUrl,
+      hasFile: Boolean(fileDataUrl),
       at: new Date().toISOString(),
     };
+    try {
+      if (fileDataUrl) await files.put(hash, String(fileDataUrl));
+    } catch (e) {
+      delete db.evidence[hash];
+      return res.status(500).json({ error: `could not store file: ${(e as Error).message}` });
+    }
     save();
     res.json({ hash });
   });
 
-  r.get("/evidence/:hash", (req, res) => {
+  r.get("/evidence/:hash", async (req, res) => {
     const e = db.evidence[String(req.params.hash)];
     if (!e) return res.status(404).json({ error: "not found" });
-    res.json({ evidence: e });
+    res.json({ evidence: await withFile(e) });
   });
 
   // ----- arbiter (testnet: one key held by the server, gated by a token) -----
 
-  r.get("/disputes", (_req, res) => {
-    const list = [...disputes.values()].map((d) => ({
-      ...d,
-      trade: trades.get(d.tradeId) && tradeJson(trades.get(d.tradeId)!),
-      files: d.evidence.map((e) => db.evidence[e.hash]).filter(Boolean),
-    }));
+  r.get("/disputes", async (_req, res) => {
+    const list = await Promise.all(
+      [...disputes.values()].map(async (d) => ({
+        ...d,
+        trade: trades.get(d.tradeId) && tradeJson(trades.get(d.tradeId)!),
+        files: await Promise.all(d.evidence.map((e) => db.evidence[e.hash]).filter(Boolean).map(withFile)),
+      })),
+    );
     res.json({ disputes: list.sort((a, b) => b.tradeId - a.tradeId) });
   });
 
@@ -295,15 +309,25 @@ export function apiRouter() {
     res.json({ ok: true });
   });
 
+  // ----- background work (Vercel cron backstop) -----
+
+  r.get("/cron", async (req, res) => {
+    const secret = process.env.CRON_SECRET;
+    if (secret && req.get("authorization") !== `Bearer ${secret}`) return res.status(401).json({ error: "unauthorized" });
+    await backgroundTick(true);
+    res.json({ ok: true, at: new Date().toISOString() });
+  });
+
   // ----- testnet faucet -----
 
   /** Sends test USDC to a new wallet. The account must already trust USDC. */
   r.post("/faucet", async (req, res) => {
     const address = req.body?.address;
     if (!isG(address)) return res.status(400).json({ error: "address required" });
-    const last = faucetHits.get(address) ?? 0;
+    const last = db.faucet[address] ?? 0;
     if (Date.now() - last < 60 * 60 * 1000) return res.status(429).json({ error: "faucet used recently for this address" });
-    faucetHits.set(address, Date.now());
+    db.faucet[address] = Date.now();
+    save();
     try {
       const hash = await submitAs(config.anchor, async () => {
         const acc = await rpcServer.getAccount(config.anchor.publicKey());
@@ -330,7 +354,8 @@ export function apiRouter() {
       });
       res.json({ hash, amount: config.faucetAmount });
     } catch (e) {
-      faucetHits.delete(address);
+      delete db.faucet[address];
+      save();
       res.status(400).json({ error: (e as Error).message });
     }
   });

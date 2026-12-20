@@ -18,6 +18,8 @@ const BASE = (process.argv[2] ?? "http://localhost:3000").replace(/\/$/, "");
 const AMOUNT = process.argv[3] ?? "50";
 /** --hosted: leave the hosted page to a person (or a browser test) instead of driving its API. */
 const HOSTED = process.argv.includes("--hosted");
+/** --deposit: test a cash-in (SEP-24 deposit) instead of a cash-out. */
+const DEPOSIT = process.argv.includes("--deposit");
 
 async function json(url: string, init?: RequestInit) {
   const r = await fetch(url, init);
@@ -59,6 +61,7 @@ async function main() {
   });
   console.log("  ✓ SEP-10 token issued");
   const auth = { Authorization: `Bearer ${token}` };
+  if (DEPOSIT) return deposit(toml.TRANSFER_SERVER_SEP0024, auth, user);
 
   // SEP-24 withdraw
   const start = await json(`${toml.TRANSFER_SERVER_SEP0024}/transactions/withdraw/interactive`, {
@@ -113,6 +116,40 @@ async function main() {
   const done = await poll(["completed"], "completed");
   console.log(`  ✓ ${done.status}: ${done.message}`);
   console.log(`    amount_in ${done.amount_in} USDC, amount_out ${done.amount_out} ${String(done.amount_out_asset).replace("iso4217:", "")}, fee ${done.amount_fee} USDC, ${done.external_transaction_id}`);
+}
+
+/** SEP-24 deposit: cash handed to a bot agent, USDC released from escrow to the wallet. */
+async function deposit(sep24: string, auth: Record<string, string>, user: Keypair) {
+  const start = await json(`${sep24}/transactions/deposit/interactive`, {
+    method: "POST",
+    headers: { ...auth, "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ asset_code: "USDC", account: user.publicKey(), amount: AMOUNT }),
+  });
+  console.log(`  ✓ interactive URL: ${start.url}`);
+  const t = new URL(start.url).searchParams.get("t")!;
+  const { agents } = await json(`${BASE}/sep24/interactive/${start.id}/agents?t=${t}&amount=${AMOUNT}&currency=NGN&method=cash`);
+  const agent = agents.find((a: { profile?: { bot?: string } }) => a.profile?.bot === "honest");
+  await json(`${BASE}/sep24/interactive/${start.id}/submit?t=${t}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ amount: AMOUNT, currency: "NGN", method: "cash", agent: agent.address }),
+  });
+  console.log(`  ✓ hosted page: ${AMOUNT} USDC <- NGN cash with ${agent.name} (bond ${agent.bond})`);
+  const poll = async (want: string[], label: string) => {
+    for (let i = 0; i < 120; i++) {
+      const { transaction } = await json(`${sep24}/transaction?id=${start.id}`, { headers: auth });
+      if (want.includes(transaction.status)) return transaction;
+      if (transaction.status === "error") throw new Error(transaction.message);
+      await sleep(2000);
+    }
+    throw new Error(`timed out waiting for ${label}`);
+  };
+  const locked = await poll(["pending_user_transfer_start"], "escrow");
+  console.log(`  ✓ ${locked.status}: ${locked.message}`);
+  await json(`${BASE}/sep24/interactive/${start.id}/paid?t=${t}`, { method: "POST" });
+  console.log("  ✓ user says the cash was handed over");
+  const done = await poll(["completed"], "completed");
+  console.log(`  ✓ ${done.status}: ${done.message}   ${done.stellar_transaction_id ? explorerTx(done.stellar_transaction_id) : ""}`);
 }
 
 /** Wallet-side payment with memo, like any wallet does for SEP-24. */

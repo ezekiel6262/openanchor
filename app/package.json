@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@openanchor/anchor-server": "*",
     "@openanchor/shared": "*",
     "@stellar/freighter-api": "^6.0.0",
     "@stellar/stellar-sdk": "^17.5.0",

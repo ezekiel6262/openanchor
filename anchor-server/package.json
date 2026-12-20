@@ -3,6 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./serverless": "./src/serverless.ts",
+    "./runtime": "./src/runtime.ts"
+  },
   "scripts": {
     "dev": "tsx watch --ignore '../app/**' src/server.ts",
     "start": "NODE_ENV=production tsx src/server.ts",
@@ -13,9 +17,16 @@
   "dependencies": {
     "@openanchor/shared": "*",
     "@stellar/stellar-sdk": "^17.5.0",
+    "@vercel/blob": "^3.0.0",
     "cors": "^2.8.5",
     "express": "^5.1.0",
     "jose": "^6.0.0"
   },
-  "devDependencies": { "@types/cors": "*", "@types/express": "*", "@types/node": "*", "tsx": "*", "typescript": "*" }
+  "devDependencies": {
+    "@types/cors": "*",
+    "@types/express": "*",
+    "@types/node": "*",
+    "tsx": "*",
+    "typescript": "*"
+  }
 }

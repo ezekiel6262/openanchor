@@ -1,7 +1,16 @@
 /**
- * Small JSON-file store for the off-chain state an anchor needs: SEP-24
- * transactions, SEP-38 quotes, handshake codes, dispute evidence files and
- * agent profile edits. Everything that moves money lives on-chain instead.
+ * Small document store for the off-chain state an anchor needs: SEP-24
+ * transactions, SEP-38 quotes, handshake codes, dispute evidence and ratings.
+ * Everything that moves money lives on-chain instead.
+ *
+ * Two backends:
+ *  - a JSON file in DATA_DIR (local and Docker: one long-running process);
+ *  - Vercel Blob (serverless: many short-lived instances). The document is
+ *    read with ETags and written with `ifMatch`; if another instance wrote
+ *    first, we re-read and merge record by record, so no write is lost.
+ *
+ * Handlers keep mutating `db` in place and calling `save()`. `syncStore()`
+ * pulls other instances' changes in and pushes ours out.
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -29,6 +38,8 @@ export interface Sep24Tx {
   updatedAt: string;
   completedAt?: string;
   payoutDetails?: string;
+  /** Deposit: when the user said they handed over the cash. */
+  paidAt?: string;
 }
 
 export interface Handshake {
@@ -61,7 +72,9 @@ export interface Evidence {
   party: string;
   text?: string;
   fileName?: string;
+  /** Inline only in old records; new files live in `files` under the hash. */
   fileDataUrl?: string;
+  hasFile?: boolean;
   at: string;
 }
 
@@ -73,30 +86,221 @@ interface Data {
   /** Per-trade off-chain details (local amount, currency, payout details). */
   tradeMeta: Record<string, { currency?: string; localAmount?: string; fee?: string; payoutDetails?: string; sep24Id?: string; txs?: Record<string, string> }>;
   ratings: Record<string, { tradeId: number; stars: number; by: string }[]>;
+  /** Last faucet drip per address (ms), to rate-limit across instances. */
+  faucet: Record<string, number>;
   horizonCursor?: string;
 }
 
-const file = resolve(config.dataDir, "store.json");
-const empty: Data = { sep24: {}, handshakes: {}, quotes: {}, evidence: {}, tradeMeta: {}, ratings: {} };
+const empty = (): Data => ({ sep24: {}, handshakes: {}, quotes: {}, evidence: {}, tradeMeta: {}, ratings: {}, faucet: {} });
+const COLLECTIONS = Object.keys(empty()) as (keyof Omit<Data, "horizonCursor">)[];
 
-function load(): Data {
-  if (!existsSync(file)) return structuredClone(empty);
-  return { ...structuredClone(empty), ...JSON.parse(readFileSync(file, "utf8")) };
+// ----- backends -----
+
+interface Backend {
+  name: string;
+  /** null data = no document yet. `notModified` when the etag still matches. */
+  read(etag?: string): Promise<{ data: Data | null; etag?: string; notModified?: boolean }>;
+  /** Returns the new etag, or "conflict" if someone else wrote since `etag`. */
+  write(data: Data, etag?: string): Promise<string | "conflict">;
+  putFile(key: string, body: string): Promise<void>;
+  getFile(key: string): Promise<string | undefined>;
 }
 
-export const db: Data = load();
+function fileBackend(): Backend {
+  const file = resolve(/*turbopackIgnore: true*/ config.dataDir, "store.json");
+  const dir = resolve(/*turbopackIgnore: true*/ config.dataDir, "files");
+  const atomic = (path: string, body: string) => {
+    writeFileSync(path + ".tmp", body);
+    renameSync(path + ".tmp", path);
+  };
+  return {
+    name: "file",
+    async read() {
+      return { data: existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null, etag: "file" };
+    },
+    async write(data) {
+      mkdirSync(config.dataDir, { recursive: true });
+      atomic(file, JSON.stringify(data, null, 1));
+      return "file";
+    },
+    async putFile(key, body) {
+      mkdirSync(dir, { recursive: true });
+      atomic(resolve(/*turbopackIgnore: true*/ dir, key.replace(/[^a-zA-Z0-9_-]/g, "_")), body);
+    },
+    async getFile(key) {
+      const p = resolve(/*turbopackIgnore: true*/ dir, key.replace(/[^a-zA-Z0-9_-]/g, "_"));
+      return existsSync(p) ? readFileSync(p, "utf8") : undefined;
+    },
+  };
+}
+
+function blobBackend(): Backend {
+  const PATH = `${config.blobPrefix}/store.json`;
+  const sdk = import("@vercel/blob");
+  const text = async (stream: ReadableStream | null) => (stream ? new Response(stream).text() : "");
+  return {
+    name: "blob",
+    async read(etag) {
+      const { get } = await sdk;
+      const r = await get(PATH, { access: "private", useCache: false, ifNoneMatch: etag });
+      if (!r) return { data: null };
+      if (r.statusCode === 304) return { data: null, etag, notModified: true };
+      return { data: JSON.parse(await text(r.stream)), etag: r.blob.etag };
+    },
+    async write(data, etag) {
+      const { put, BlobPreconditionFailedError } = await sdk;
+      try {
+        const r = await put(PATH, JSON.stringify(data), {
+          access: "private",
+          allowOverwrite: true,
+          addRandomSuffix: false,
+          contentType: "application/json",
+          cacheControlMaxAge: 60,
+          ...(etag ? { ifMatch: etag } : {}),
+        });
+        return r.etag;
+      } catch (e) {
+        if (e instanceof BlobPreconditionFailedError) return "conflict";
+        throw e;
+      }
+    },
+    async putFile(key, body) {
+      const { put } = await sdk;
+      await put(`${config.blobPrefix}/files/${key}`, body, { access: "private", allowOverwrite: true, addRandomSuffix: false, contentType: "text/plain" });
+    },
+    async getFile(key) {
+      const { get } = await sdk;
+      const r = await get(`${config.blobPrefix}/files/${key}`, { access: "private" });
+      return r?.statusCode === 200 ? text(r.stream) : undefined;
+    },
+  };
+}
+
+export const backend: Backend = config.blobToken ? blobBackend() : fileBackend();
+
+// ----- the document and its sync -----
+
+export const db: Data = empty();
+
+type Flat = Map<string, string>;
+/** One entry per record ("sep24/<id>") plus the scalar cursor. */
+function flatten(d: Data): Flat {
+  const out: Flat = new Map();
+  for (const c of COLLECTIONS) for (const [id, v] of Object.entries(d[c] ?? {})) out.set(`${c}/${id}`, JSON.stringify(v));
+  if (d.horizonCursor !== undefined) out.set("horizonCursor", JSON.stringify(d.horizonCursor));
+  return out;
+}
+
+function unflatten(f: Flat): Data {
+  const d = empty();
+  for (const [k, v] of f) {
+    if (k === "horizonCursor") d.horizonCursor = JSON.parse(v);
+    else {
+      const i = k.indexOf("/");
+      (d[k.slice(0, i) as keyof Omit<Data, "horizonCursor">] as Record<string, unknown>)[k.slice(i + 1)] = JSON.parse(v);
+    }
+  }
+  return d;
+}
+
+/** Replace `target`'s contents with `src` while keeping the object identity, so handlers' references stay live. */
+function replaceInPlace(target: Record<string, unknown>, src: Record<string, unknown>) {
+  for (const k of Object.keys(target)) if (!(k in src)) delete target[k];
+  Object.assign(target, src);
+}
+
+let base: Flat = new Map();
+let etag: string | undefined;
+let lastRead = 0;
+let loaded = false;
+let chain: Promise<unknown> = Promise.resolve();
+
+/** Records whose local value differs from what we last read or wrote. */
+function dirtyKeys(now: Flat): Set<string> {
+  const out = new Set<string>();
+  for (const [k, v] of now) if (base.get(k) !== v) out.add(k);
+  for (const k of base.keys()) if (!now.has(k)) out.add(k);
+  return out;
+}
+
+/**
+ * Bring `db` up to date with the backend and push local changes.
+ * Reads at most once per `maxAgeMs` unless there is something to write.
+ */
+export function syncStore(maxAgeMs = 0): Promise<void> {
+  const run = chain.then(() => doSync(maxAgeMs));
+  chain = run.catch(() => undefined);
+  return run;
+}
+
+async function doSync(maxAgeMs: number) {
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const atStart = flatten(db);
+    const dirty = dirtyKeys(atStart);
+    if (loaded && !dirty.size && Date.now() - lastRead < maxAgeMs) return;
+
+    const r = await backend.read(loaded ? etag : undefined);
+    lastRead = Date.now();
+    let remote: Flat;
+    if (r.notModified) remote = base;
+    else {
+      remote = flatten({ ...empty(), ...(r.data ?? {}) });
+      etag = r.etag;
+    }
+
+    // Our changes win for the records we touched; everything else comes from the backend.
+    const merged: Flat = new Map(remote);
+    for (const k of dirty) {
+      if (atStart.has(k)) merged.set(k, atStart.get(k)!);
+      else merged.delete(k);
+    }
+
+    if (dirty.size || !r.data && !loaded && atStart.size) {
+      const next = await backend.write(unflatten(merged), loaded || r.data ? etag : undefined);
+      if (next === "conflict") continue;
+      etag = next;
+    }
+    adopt(merged, atStart);
+    base = merged;
+    loaded = true;
+    return;
+  }
+  throw new Error("store: too many write conflicts");
+}
+
+/** Load `merged` into `db`, except records a handler changed while we were syncing. */
+function adopt(merged: Flat, atStart: Flat) {
+  const now = flatten(db);
+  const changedMeanwhile = (k: string) => now.get(k) !== atStart.get(k);
+  const next = unflatten(merged);
+  for (const c of COLLECTIONS) {
+    const target = db[c] as Record<string, Record<string, unknown>>;
+    const src = next[c] as Record<string, Record<string, unknown>>;
+    for (const id of Object.keys(target)) if (!(id in src) && !changedMeanwhile(`${c}/${id}`)) delete target[id];
+    for (const [id, v] of Object.entries(src)) {
+      if (changedMeanwhile(`${c}/${id}`)) continue;
+      if (target[id] && typeof target[id] === "object" && !Array.isArray(target[id])) replaceInPlace(target[id], v);
+      else target[id] = v;
+    }
+  }
+  if (!changedMeanwhile("horizonCursor")) db.horizonCursor = next.horizonCursor;
+}
 
 let pending: NodeJS.Timeout | undefined;
-/** Debounced atomic write. */
+/** Mark the store changed. The long-running server writes shortly after; serverless requests flush before replying. */
 export function save() {
   if (pending) return;
   pending = setTimeout(() => {
     pending = undefined;
-    mkdirSync(config.dataDir, { recursive: true });
-    writeFileSync(file + ".tmp", JSON.stringify(db, null, 1));
-    renameSync(file + ".tmp", file);
+    syncStore(Infinity).catch((e) => console.warn("store:", e.message));
   }, 50);
 }
+
+/** Large evidence files live beside the document, not inside it. */
+export const files = {
+  put: (key: string, body: string) => backend.putFile(key, body),
+  get: (key: string) => backend.getFile(key),
+};
 
 export function tradeMeta(id: number) {
   return (db.tradeMeta[String(id)] ??= {});

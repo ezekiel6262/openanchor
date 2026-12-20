@@ -36,6 +36,7 @@ import { agents, disputes, events, refreshAgent, refreshTrade, trades } from "./
 import { match } from "./matching.ts";
 import { requireAuth, type AuthedRequest } from "./sep10.ts";
 import { db, recordTradeTx, save, tradeMeta, type Sep24Tx } from "./store.ts";
+import { track } from "./background.ts";
 
 const horizon = new Horizon.Server(TESTNET.horizonUrl);
 const MIN = "1";
@@ -52,7 +53,11 @@ function txs(): Record<string, Tx> {
 }
 
 function update(t: Tx, patch: Partial<Tx>) {
+  const changed = Object.entries(patch).some(([k, v]) => k !== "completedAt" && t[k as keyof Tx] !== v);
+  if (!changed) return;
+  const firstCompleted = t.completedAt;
   Object.assign(t, patch, { updatedAt: now() });
+  if (firstCompleted) t.completedAt = firstCompleted; // keep the first completion time
   save();
 }
 
@@ -219,7 +224,7 @@ async function pollPayments() {
       update(t, { status: "error", message: `Received ${p.amount} USDC, expected ${t.amount}.` });
       continue;
     }
-    openWithdrawalTrade(t).catch((e) => update(t, { status: "error", message: `Escrow failed: ${e.message}` }));
+    await openWithdrawalTrade(t).catch((e) => update(t, { status: "error", message: `Escrow failed: ${e.message}` }));
   }
   save();
 }
@@ -277,16 +282,49 @@ async function openDepositTrade(t: Tx) {
   syncFromTrade(await refreshTrade(tradeId));
 }
 
+// Keep SEP-24 statuses in step with the escrow, whoever notices the change.
+events.on("trade", (t: TradeView) => syncFromTrade(t));
+
+/** Deposits: once the user says they handed over the cash, an honest bot agent counts it and releases. */
+async function releasePaidDeposits() {
+  const work: Promise<unknown>[] = [];
+  for (const t of Object.values(txs())) {
+    if (t.kind !== "deposit" || !t.paidAt || !t.tradeId || t.status !== "pending_anchor") continue;
+    if (Date.now() - Date.parse(t.paidAt) < config.botDelayMs) continue;
+    const trade = trades.get(t.tradeId);
+    if (!trade || !["open", "accepted", "paid"].includes(trade.status)) continue;
+    const kp = config.botKeys()[t.agent!];
+    if (!kp || agents.get(t.agent!)?.profile?.bot !== "honest" || releasing.has(t.id)) continue;
+    releasing.add(t.id);
+    work.push(
+      submitAs(kp, async (c) => send(await c.escrow.release({ id: BigInt(t.tradeId!) })))
+        .then(async (out) => {
+          recordTradeTx(t.tradeId!, "release", out.hash);
+          syncFromTrade(await refreshTrade(t.tradeId!));
+        })
+        .catch((e) => {
+          releasing.delete(t.id);
+          console.warn("deposit release failed", (e as Error).message);
+        }),
+    );
+  }
+  await Promise.all(work);
+}
+const releasing = new Set<string>();
+
+/** One pass of the SEP-24 background work: incoming payments and deposit releases. */
+export async function sep24Tick() {
+  await pollPayments().catch((e) => console.warn("sep24 payments:", (e as Error).message));
+  await releasePaidDeposits();
+}
+
 export function startSep24Workers() {
-  events.on("trade", (t: TradeView) => syncFromTrade(t));
   let busy = false;
   return setInterval(async () => {
     if (busy) return;
     busy = true;
     try {
-      await pollPayments();
-    } catch (e) {
-      console.warn("sep24 payments:", (e as Error).message);
+      await sep24Tick();
     } finally {
       busy = false;
     }
@@ -323,7 +361,7 @@ function submitDetails(t: Tx, b: Record<string, unknown>): { status: number; err
         : `Waiting for ${a.name} to lock your USDC in escrow.`,
   });
   if (t.kind === "deposit") {
-    openDepositTrade(t).catch((e) => update(t, { status: "error", message: `Agent couldn't lock USDC: ${e.message}` }));
+    track(openDepositTrade(t).catch((e) => update(t, { status: "error", message: `Agent couldn't lock USDC: ${e.message}` })));
   }
   return undefined;
 }
@@ -447,20 +485,8 @@ export function sep24Router() {
     const t = viewable(String(req.params.id), req.query.t, res);
     if (!t) return;
     if (t.kind !== "deposit" || !t.tradeId) return res.status(409).json({ error: "nothing to confirm yet" });
-    update(t, { status: "pending_anchor", message: `Waiting for ${agents.get(t.agent!)?.name} to count it and release.` });
-    const kp = config.botKeys()[t.agent!];
-    const mode = agents.get(t.agent!)?.profile?.bot;
-    if (kp && mode === "honest") {
-      setTimeout(async () => {
-        try {
-          const out = await submitAs(kp, async (c) => send(await c.escrow.release({ id: BigInt(t.tradeId!) })));
-          recordTradeTx(t.tradeId!, "release", out.hash);
-          syncFromTrade(await refreshTrade(t.tradeId!));
-        } catch (e) {
-          console.warn("deposit release failed", (e as Error).message);
-        }
-      }, config.botDelayMs);
-    }
+    update(t, { status: "pending_anchor", paidAt: t.paidAt ?? now(), message: `Waiting for ${agents.get(t.agent!)?.name} to count it and release.` });
+    // A seeded honest agent releases after the bot delay (sep24Tick); a real agent releases from agent mode.
     res.json({ transaction: toJson(t) });
   });
 

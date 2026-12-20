@@ -3,20 +3,23 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Keypair } from "@stellar/stellar-sdk";
 import type { AgentProfile, Deployment } from "@openanchor/shared";
+// Bundled at build time, so the server also works where it can't read the repo at runtime (Vercel).
+import deploymentJson from "../../deployments/testnet.json" with { type: "json" };
+import profilesJson from "../../deployments/agents.json" with { type: "json" };
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
-function readJson<T>(path: string, fallback?: T): T {
-  if (!existsSync(path)) {
-    if (fallback !== undefined) return fallback;
-    throw new Error(`Missing ${path}. Run \`npm run deploy && npm run seed\` first.`);
+function readJson<T>(path: string, fallback: T): T {
+  try {
+    return existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : fallback;
+  } catch {
+    return fallback;
   }
-  return JSON.parse(readFileSync(path, "utf8"));
 }
 
 /** Local dev reads secrets from .data/keys.json (written by the scripts). */
 function localKey(name: string): string | undefined {
-  const keys = readJson<Record<string, string>>(resolve(ROOT, ".data/keys.json"), {});
+  const keys = readJson<Record<string, string>>(resolve(/*turbopackIgnore: true*/ ROOT, ".data/keys.json"), {});
   return keys[name];
 }
 
@@ -27,15 +30,16 @@ function secret(envName: string, keyName: string): Keypair {
 }
 
 const port = Number(process.env.PORT ?? 3000);
-const publicUrl = (process.env.PUBLIC_URL ?? `http://localhost:${port}`).replace(/\/$/, "");
+const vercelUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : undefined;
+const publicUrl = (process.env.PUBLIC_URL || vercelUrl || `http://localhost:${port}`).replace(/\/$/, "");
 
 export const config = {
   port,
   publicUrl,
   /** SEP-10 home domain, e.g. "openanchor.example.com" (host[:port], no scheme). */
   homeDomain: process.env.HOME_DOMAIN ?? new URL(publicUrl).host,
-  deployment: readJson<Deployment>(resolve(ROOT, "deployments/testnet.json")),
-  profiles: readJson<Record<string, AgentProfile & { name: string }>>(resolve(ROOT, "deployments/agents.json"), {}),
+  deployment: deploymentJson as Deployment,
+  profiles: profilesJson as Record<string, AgentProfile & { name: string }>,
   /** Holds the faucet float, funds escrows for SEP-24 wallets, relays signed releases, runs the keeper. */
   anchor: secret("ANCHOR_SECRET", "anchor"),
   /** Signs SEP-10 challenges. */
@@ -44,14 +48,19 @@ export const config = {
   arbiter: secret("ARBITER_SECRET", "arbiter"),
   arbiterToken: process.env.ARBITER_TOKEN ?? "demo-arbiter",
   jwtSecret: new TextEncoder().encode(process.env.JWT_SECRET ?? localKey("jwt") ?? "dev-only-jwt-secret-change-me"),
-  dataDir: resolve(process.env.DATA_DIR ?? resolve(ROOT, ".data")),
+  dataDir: resolve(/*turbopackIgnore: true*/ process.env.DATA_DIR ?? resolve(/*turbopackIgnore: true*/ ROOT, ".data")),
+  /** Set on Vercel when a Blob store is connected: the store then lives in Blob instead of DATA_DIR. */
+  blobToken: process.env.BLOB_READ_WRITE_TOKEN,
+  blobPrefix: process.env.BLOB_PREFIX ?? "openanchor",
+  /** Serverless: no long-running loops; background work runs after requests (see runtime.ts). */
+  serverless: Boolean(process.env.VERCEL),
   /** Agent secrets the demo bot may act for (seeded agents only). */
   botKeys: (): Record<string, Keypair> => {
     const out: Record<string, Keypair> = {};
     const env = process.env.BOT_AGENT_SECRETS; // comma-separated, for hosted deploys
     const secrets = env
       ? env.split(",").map((s) => s.trim()).filter(Boolean)
-      : Object.entries(readJson<Record<string, string>>(resolve(ROOT, ".data/keys.json"), {}))
+      : Object.entries(readJson<Record<string, string>>(resolve(/*turbopackIgnore: true*/ ROOT, ".data/keys.json"), {}))
           .filter(([k]) => k.startsWith("agent_"))
           .map(([, v]) => v);
     for (const s of secrets) {
