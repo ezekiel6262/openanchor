@@ -4,7 +4,9 @@
  * rewrites /api, /auth, /sep24, /sep38, /.well-known and /health here.
  */
 import { after, type NextRequest } from "next/server";
-import { backgroundTick, handle } from "@openanchor/anchor-server/serverless";
+
+// Loaded on first request, not at build time: the anchor reads its keys when it starts.
+const anchor = () => import("@openanchor/anchor-server/serverless");
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,6 +14,7 @@ export const maxDuration = 60;
 
 async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
   const { path } = await ctx.params;
+  const { backgroundTick, handle } = await anchor();
   const res = await handle(req, "/" + path.map(encodeURIComponent).join("/"));
   // Bots, SEP-24 payment watching and payouts run after the response.
   after(() => backgroundTick().catch((e) => console.warn("background:", (e as Error).message)));
