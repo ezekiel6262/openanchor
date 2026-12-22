@@ -32,7 +32,9 @@ function PayInner() {
 
   const req = useMemo(() => {
     try {
-      return raw ? parsePayUri(decodeURIComponent(raw).startsWith("web+stellar:") ? decodeURIComponent(raw) : raw) : null;
+      if (!raw) return null;
+      // The signature covers the link exactly as written: decode only if it arrived still percent-encoded.
+      return parsePayUri(raw.startsWith("web+stellar:") ? raw : decodeURIComponent(raw));
     } catch (e) {
       return e as Error;
     }
