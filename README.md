@@ -117,6 +117,17 @@ Real trades on the live site, run on 22 Dec 2026. A registered agent ("OpenAncho
 | `accept` by the agent | [`5f7ebf14…`](https://stellar.expert/explorer/testnet/tx/5f7ebf14c7bd9e05e891767ef133706a1103de17eb2d45ee61f23e82e0527d37) |
 | `release`: the user's passkey-signed auth entry, relayed | [`f7efb433…`](https://stellar.expert/explorer/testnet/tx/f7efb4336cccc6655de67c6c4309682226fcb1a98cd099e6894cf580c0eae680) |
 
+**Cash meetup at a cash point** (trade #18, 25 USDC → 34,468.39 NGN in cash; the one in the demo video). The agent "Zek's Kiosk" published its cash point (Kiosk 4, Computer Village, Ikeja), the user chose "Cash meetup", and the agent scanned the user's release code at the counter:
+
+| Step | Tx |
+|---|---|
+| `open_trade` | [`d22453fd…`](https://stellar.expert/explorer/testnet/tx/d22453fda84339a93164e9a813d656383faa00f8fbbb41ee7d2e595c3a2c6a33) |
+| `accept` | [`eb27029a…`](https://stellar.expert/explorer/testnet/tx/eb27029a8866c17e812be84c17dafac0b2a39a094c4411f32a77744761ae4e22) |
+| `mark_sent` with the hash of the cash receipt number | [`2b3f9d43…`](https://stellar.expert/explorer/testnet/tx/2b3f9d43ef4e8a45f7c9e02194e67e1a544906a33545651a213f447ab04f4ed6) |
+| `release`: the user's passkey-signed code, scanned and relayed by the agent | [`f2c14110…`](https://stellar.expert/explorer/testnet/tx/f2c14110c047c5bdd56eacbd68ccdef600a03a0830bfea162e4dc7668d9048ad) |
+
+The same agent then took trade #19 and went quiet; the user won the dispute and 10 USDC was slashed from its bond ([ruling `7de7ad46…`](https://stellar.expert/explorer/testnet/tx/7de7ad4627d4be2b659d1860d475af8bd31930a263e2877bba17c40e7ef839e2)).
+
 **SEP-24 withdrawal from a separate wallet** (trade #9, 20 USDC):
 
 | Step | Tx |

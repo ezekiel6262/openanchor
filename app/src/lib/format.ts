@@ -15,3 +15,9 @@ export function ago(ts: number) {
   if (d < 86400) return `${Math.floor(d / 3600)} h ago`;
   return new Date(ts * 1000).toLocaleDateString();
 }
+
+/** A short way to call an agent in a sentence: "Zek's Kiosk" → "Zek", "Ravi Kumar" → "Ravi". */
+export function shortName(name: string | undefined, fallback: string): string {
+  const first = name?.trim().split(/\s+/)[0];
+  return first ? first.replace(/['’]s$/i, "") : fallback;
+}

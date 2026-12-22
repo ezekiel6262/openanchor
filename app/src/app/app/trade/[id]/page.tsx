@@ -6,7 +6,7 @@ import { DISPUTE_REASONS, METHOD_LABEL } from "@openanchor/shared";
 import { Icon } from "@/components/Icon";
 import { Busy, ErrorBox, Spinner, TopBar, TxLink, useCountdown, usePoll } from "@/components/ui";
 import { api, type TradeJson } from "@/lib/api";
-import { clock, local, tradeRef, usdc } from "@/lib/format";
+import { clock, local, tradeRef, usdc, shortName } from "@/lib/format";
 import { rampFor, WINDOW_SECS } from "@/lib/trading";
 import { useWallet } from "@/lib/useWallet";
 
@@ -97,7 +97,7 @@ function CashOutSteps({ t }: { t: TradeJson }) {
   const order = ["open", "accepted", "paid", "released"];
   const i = order.indexOf(t.status);
   const st = (n: number): "done" | "now" | "todo" => (i < 0 ? (n === 0 ? "done" : "todo") : n < i || (n === i && t.status === "released") ? "done" : n === i ? "now" : "todo");
-  const name = t.agentName?.split(" ")[0] ?? "Agent";
+  const name = shortName(t.agentName, "Agent");
   if (t.status === "disputed" || t.status === "resolved") {
     const ruled = t.status === "resolved";
     const won = t.dispute?.ruling === "user_wins";
@@ -121,7 +121,7 @@ function CashOutSteps({ t }: { t: TradeJson }) {
 }
 
 function CashInSteps({ t }: { t: TradeJson }) {
-  const name = t.agentName?.split(" ")[0] ?? "Agent";
+  const name = shortName(t.agentName, "Agent");
   const done = t.status === "released";
   return (
     <div className="card steps">

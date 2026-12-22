@@ -5,7 +5,7 @@ import { METHOD_LABEL } from "@openanchor/shared";
 import { Icon } from "@/components/Icon";
 import { Spinner, TopBar, TxLink, usePoll } from "@/components/ui";
 import { api } from "@/lib/api";
-import { local, short, usdc } from "@/lib/format";
+import { local, short, usdc, shortName } from "@/lib/format";
 import { useWallet } from "@/lib/useWallet";
 
 export default function Receipt() {
@@ -17,7 +17,7 @@ export default function Receipt() {
   const t = data?.trade;
   if (!t) return <div className="phone"><div className="screen"><TopBar back="/app/home" /><div className="center"><Spinner /></div></div></div>;
   const out = t.kind === "cash_out";
-  const name = t.agentName?.split(" ")[0] ?? "the agent";
+  const name = shortName(t.agentName, "the agent");
   const dur = t.closedAt && t.openedAt ? t.closedAt - t.openedAt : 0;
   const releaseTx = t.meta.txs?.release;
 

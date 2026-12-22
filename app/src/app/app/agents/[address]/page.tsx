@@ -6,7 +6,7 @@ import { CashPointLine, completionRate, rating } from "@/components/AgentCard";
 import { Icon } from "@/components/Icon";
 import { Busy, ErrorBox, Spinner, TopBar, usePoll } from "@/components/ui";
 import { api } from "@/lib/api";
-import { short, usdc } from "@/lib/format";
+import { short, usdc, shortName } from "@/lib/format";
 import { openCashOut, requestCashIn } from "@/lib/trading";
 import { useWallet } from "@/lib/useWallet";
 
@@ -101,7 +101,7 @@ function ProfileInner() {
         {amount && method ? (
           <button className="btn" disabled={busy || !covers || !wallet || wallet.publicKey === a.address} onClick={start}>
             <Busy busy={busy}>
-              <Icon name="lock" /> {kind === "in" ? `Ask ${a.name.split(" ")[0]} to lock ${amount} USDC` : `Lock ${amount} USDC and start trade`}
+              <Icon name="lock" /> {kind === "in" ? `Ask ${shortName(a.name, "the agent")} to lock ${amount} USDC` : `Lock ${amount} USDC and start trade`}
             </Busy>
           </button>
         ) : (
