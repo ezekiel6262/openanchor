@@ -8,7 +8,7 @@
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { RatesGate } from "@/components/Rates";
-import { DISPUTE_REASONS, METHOD_LABEL, quote, REFERENCE_RATES, type AgentView, type MethodKey } from "@openanchor/shared";
+import { DISPUTE_REASONS, USER_REASONS, METHOD_LABEL, quote, REFERENCE_RATES, type AgentView, type MethodKey } from "@openanchor/shared";
 import { AgentCard } from "@/components/AgentCard";
 import { Icon } from "@/components/Icon";
 import { Busy, ErrorBox, Logo, Spinner, TxLink, usePoll } from "@/components/ui";
@@ -181,7 +181,7 @@ function Status({ id, t, raw, trade }: { id: string; t: string; raw: Record<stri
       <div className="spacer" />
       {disputing ? (
         <div className="col" style={{ gap: 8 }}>
-          {DISPUTE_REASONS.map((r, i) => <button key={r} className={`radio ${reason === i ? "on" : ""}`} onClick={() => setReason(i)}><i />{r}</button>)}
+          {USER_REASONS.map((i) => <button key={i} className={`radio ${reason === i ? "on" : ""}`} onClick={() => setReason(i)}><i />{DISPUTE_REASONS[i]}</button>)}
           <textarea className="input" placeholder="What happened?" value={text} onChange={(e) => setText(e.target.value)} />
           <button className="btn danger" disabled={!!busy} onClick={run("dispute", () => api.rampDispute(id, t, reason, text))}><Busy busy={busy === "dispute"}>Submit dispute</Busy></button>
         </div>
