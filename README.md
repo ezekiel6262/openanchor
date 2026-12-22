@@ -4,6 +4,8 @@
 
 To any Stellar wallet the whole network looks like **one anchor**. It speaks SEP-1, SEP-10, SEP-24 and SEP-38, so a wallet adds one home domain and its users can reach every agent behind it.
 
+**Live on testnet:** https://openanchor.vercel.app. The app, the API and the anchor (stellar.toml at https://openanchor.vercel.app/.well-known/stellar.toml) are one deployment. Any SEP-24 wallet on testnet can use `openanchor.vercel.app` as its home domain.
+
 Built for **Stellar Hacks: Full Orbit**. It runs on testnet with test USDC, and the fiat side of each trade is simulated (see [What's on-chain vs off-chain](#whats-on-chain-vs-off-chain)).
 
 ```
@@ -238,7 +240,7 @@ The Express anchor also runs inside the Next.js app, behind a catch-all route (`
 Setup:
 
 1. Import the repo in Vercel with **Root Directory `app`**. The framework is Next.js; the install command comes from `app/vercel.json`.
-2. Create a **Blob store** (Storage → Blob, private) and connect it to the project. This sets `BLOB_READ_WRITE_TOKEN`.
+2. Create a **Blob store** (Storage → Blob, private) and connect it to the project. This sets `BLOB_STORE_ID`, and the functions sign in to the store with Vercel's OIDC token. A `BLOB_READ_WRITE_TOKEN` works too.
 3. Add the secrets as environment variables: `npm run -w scripts print-env -- https://your-project.vercel.app`. `PUBLIC_URL` is optional on Vercel, because the production domain is picked up automatically.
 4. Deploy, then run `npm run -w scripts sep24 -- https://your-project.vercel.app` (add `--deposit` for a cash-in).
 
