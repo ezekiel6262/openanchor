@@ -4,6 +4,7 @@
  * are ever shown. This is the same rule the escrow contract enforces.
  */
 import { REFERENCE_RATES, toUnits, type AgentView, type MethodKey } from "@openanchor/shared";
+import { config } from "./config.ts";
 import { agents } from "./indexer.ts";
 
 export type Sort = "best_rate" | "fastest" | "highest_bond";
@@ -22,6 +23,7 @@ export function match(q: MatchQuery): AgentView[] {
   const list = [...agents.values()].filter(
     (a) =>
       a.online &&
+      !config.delistedAgents.has(a.address) &&
       a.address !== q.exclude &&
       (!country || a.country === country) &&
       (!q.method || a.methods.includes(q.method)) &&

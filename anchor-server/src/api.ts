@@ -64,7 +64,7 @@ export function apiRouter() {
       const c = (byCountry[a.country] ??= { agents: 0, bond: 0, online: 0 });
       c.agents++;
       c.bond += Number(a.bond);
-      if (a.online) c.online++;
+      if (a.online && !config.delistedAgents.has(a.address)) c.online++;
     }
     const all = [...trades.values()];
     res.json({

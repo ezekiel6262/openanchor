@@ -274,6 +274,7 @@ Put them in your host's secret settings.
 Useful knobs:
 
 - `FX_FEED_URL`: another USD rates feed with the same JSON shape
+- `DELISTED_AGENTS`: comma-separated agent addresses never offered to users (operator moderation, e.g. an agent nobody runs any more)
 - `HOME_DOMAIN`
 - `CRON_SECRET`: Vercel sends it to the cron route
 

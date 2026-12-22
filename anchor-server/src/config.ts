@@ -46,6 +46,8 @@ export const config = {
   arbiter: secret("ARBITER_SECRET", "arbiter"),
   /** Required to rule. With no token set, the arbiter console can't rule at all. */
   arbiterToken: process.env.ARBITER_TOKEN ?? localKey("arbiter_token"),
+  /** Operator moderation: agents (G... addresses, comma-separated) never offered to users, e.g. one nobody runs any more. */
+  delistedAgents: new Set((process.env.DELISTED_AGENTS ?? "").split(",").map((s) => s.trim()).filter(Boolean)),
   jwtSecret: new TextEncoder().encode(process.env.JWT_SECRET ?? localKey("jwt") ?? "dev-only-jwt-secret-change-me"),
   dataDir: resolve(/*turbopackIgnore: true*/ process.env.DATA_DIR ?? resolve(/*turbopackIgnore: true*/ ROOT, ".data")),
   /** Set on Vercel when a Blob store is connected: the store then lives in Blob instead of DATA_DIR. */
