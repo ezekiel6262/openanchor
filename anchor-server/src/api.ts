@@ -15,7 +15,8 @@ import {
 } from "@openanchor/shared";
 import { config } from "./config.ts";
 import { send, submitAs } from "./chain.ts";
-import { agents, disputes, lastSync, refreshAgent, refreshTrade, trades } from "./indexer.ts";
+import { agents, disputes, lastSync, refreshAgent, refreshTrade, shown, trades } from "./indexer.ts";
+import { requireAuth, type AuthedRequest } from "./sep10.ts";
 import { match, type Sort } from "./matching.ts";
 import { db, files, recordTradeTx, save, tradeMeta, type Evidence } from "./store.ts";
 import { startCashIn } from "./sep24.ts";
@@ -40,6 +41,8 @@ function tradeJson(t: TradeView) {
     agentName: a?.name,
     agentInitials: a?.profile?.initials,
     agentBond: a?.bond,
+    // Where to meet for a cash trade.
+    agentCashPoint: t.method === "cash" ? db.cashPoints[t.agent] : undefined,
     dispute: disputes.get(t.id),
   };
 }
@@ -83,7 +86,7 @@ export function apiRouter() {
 
   r.get("/agents", (req, res) => {
     const q = req.query as Record<string, string>;
-    if (q.all) return res.json({ agents: [...agents.values()] });
+    if (q.all) return res.json({ agents: [...agents.values()].map(shown) });
     res.json({
       agents: match({
         amount: q.amount,
@@ -91,7 +94,7 @@ export function apiRouter() {
         currency: q.currency,
         sort: q.sort as Sort,
         exclude: q.exclude,
-      }),
+      }).map(shown),
     });
   });
 
@@ -100,13 +103,35 @@ export function apiRouter() {
     let a = agents.get(addr);
     if (!a) a = await refreshAgent(addr).catch(() => undefined);
     if (!a) return res.status(404).json({ error: "not an agent" });
-    res.json({ agent: a, ratings: db.ratings[addr] ?? [] });
+    res.json({ agent: shown(a), ratings: db.ratings[addr] ?? [] });
+  });
+
+  /**
+   * An agent publishes (or clears) its cash point: the shop, kiosk or stall where
+   * users meet it for cash. Authenticated with SEP-10 as the agent's own account.
+   */
+  r.put("/agents/:address/cashpoint", requireAuth, async (req: AuthedRequest, res) => {
+    const addr = String(req.params.address);
+    if (req.account !== addr) return res.status(403).json({ error: "sign in as this agent to change its cash point" });
+    const a = agents.get(addr) ?? (await refreshAgent(addr).catch(() => undefined));
+    if (!a) return res.status(404).json({ error: "not an agent" });
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    const field = (k: string, max: number) => String(b[k] ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+    const place = field("place", 80), area = field("area", 50), hours = field("hours", 50);
+    if (!place && !area && !hours) {
+      delete db.cashPoints[addr];
+    } else {
+      if (!place || !area) return res.status(400).json({ error: "place and area are required" });
+      db.cashPoints[addr] = { place, area, hours, updatedAt: Math.floor(Date.now() / 1000) };
+    }
+    save();
+    res.json({ agent: shown(a) });
   });
 
   r.post("/agents/:address/refresh", async (req, res) => {
     const a = await refreshAgent(String(req.params.address)).catch(() => undefined);
     if (!a) return res.status(404).json({ error: "not an agent" });
-    res.json({ agent: a });
+    res.json({ agent: shown(a) });
   });
 
   /** SEP-24 cash-in requests waiting for this agent to lock USDC. */

@@ -35,6 +35,7 @@ export default function Trade() {
         {t.kind === "cash_out" ? <CashOutSteps t={t} /> : <CashInSteps t={t} />}
         <div className="card" style={{ padding: "4px 16px" }}>
           <div className="kv"><span className="k">Agent</span><span className="v">{t.agentName} · bond {usdc(t.agentBond, 0)} USDC</span></div>
+          {t.agentCashPoint && <div className="kv"><span className="k">Meet at</span><span className="v">{t.agentCashPoint.place}<br /><span className="small muted">{t.agentCashPoint.area}{t.agentCashPoint.hours ? ` · ${t.agentCashPoint.hours}` : ""}</span></span></div>}
           <div className="kv"><span className="k">{t.kind === "cash_out" ? "You receive" : "You pay"}</span><span className="v">{local(t.meta.localAmount, t.meta.currency)}<br /><span className="small muted">by {METHOD_LABEL[t.method].toLowerCase()}</span></span></div>
           <div className="kv"><span className="k">Escrow tx</span><span className="v"><TxLink hash={t.meta.txs?.open} /></span></div>
           {t.receiptHash && <div className="kv"><span className="k">Payment proof hash</span><span className="v mono tiny">{t.receiptHash.slice(0, 16)}…</span></div>}

@@ -12,10 +12,10 @@ import {
   type AgentView,
   type MethodKey,
 } from "@openanchor/shared";
-import { rating } from "@/components/AgentCard";
+import { CashPointLine, rating } from "@/components/AgentCard";
 import { Icon } from "@/components/Icon";
 import { BottomNav, Busy, ErrorBox, Spinner, Toast, TopBar, usePoll } from "@/components/ui";
-import { api, type TradeJson } from "@/lib/api";
+import { anchorToken, api, type TradeJson } from "@/lib/api";
 import { local, short, usdc } from "@/lib/format";
 import { WINDOW_SECS } from "@/lib/trading";
 import { useWallet } from "@/lib/useWallet";
@@ -116,6 +116,7 @@ export default function AgentMode() {
             if (await act("rates", async () => send(await c.registry.update_profile({ agent: a.address, methods: flags(methods), rate_bps: bps, online: a.online })))) setPanel(null);
           }} />}
         </div>
+        {a.methods.includes("cash") && <CashPointCard a={a} onSaved={(n) => { setData((d) => (d ? { ...d, agent: n } : d)); setToast("Cash point saved"); }} />}
         <div className="grid3">
           <div className="stat"><span className="k">Earned</span><span className="v">{earned.toFixed(2)}</span></div>
           <div className="stat"><span className="k">Trades</span><span className="v">{a.tradesCompleted}</span></div>
@@ -235,6 +236,59 @@ function Rates({ a, busy, onSubmit }: { a: AgentView; busy: boolean; onSubmit: (
       <input className="input" inputMode="decimal" value={pct} onChange={(e) => setPct(e.target.value)} />
       <div className="pill-tabs">{(Object.keys(METHOD) as MethodKey[]).map((m) => <button key={m} className={`pill ${methods.includes(m) ? "on" : ""}`} onClick={() => toggle(m)}>{METHOD_LABEL[m]}</button>)}</div>
       <button className="btn small" style={{ width: "100%" }} disabled={busy || !methods.length} onClick={() => onSubmit(Math.round(Number(pct) * 100), methods)}><Busy busy={busy}>Save on-chain</Busy></button>
+    </div>
+  );
+}
+
+/**
+ * Where users meet this agent for cash: a shop, kiosk or stall. Users only see
+ * cash-meetup agents that have one. Saved with a SEP-10 sign-in (a signed
+ * challenge, no transaction, no fee).
+ */
+function CashPointCard({ a, onSaved }: { a: AgentView; onSaved: (a: AgentView) => void }) {
+  const { wallet } = useWallet();
+  const cp = a.profile?.cashPoint;
+  const [editing, setEditing] = useState(!cp);
+  const [place, setPlace] = useState(cp?.place ?? "");
+  const [area, setArea] = useState(cp?.area ?? "");
+  const [hours, setHours] = useState(cp?.hours ?? "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const inputStyle = { color: "var(--ink)" };
+
+  if (!editing && cp) {
+    return (
+      <div className="card col" style={{ gap: 10, background: "#1c1c1c", color: "#fff" }}>
+        <div className="row between"><span className="small b">Your cash point</span><button className="tiny link u" style={{ color: "var(--accent)", background: "none", border: "none", cursor: "pointer" }} onClick={() => setEditing(true)}>Edit</button></div>
+        <CashPointLine cp={cp} dark />
+      </div>
+    );
+  }
+  return (
+    <div className="card col" style={{ gap: 10, background: "#1c1c1c", color: "#fff" }}>
+      <span className="small b">Your cash point</span>
+      <span className="tiny" style={{ color: "#bdbdbd" }}>Where users meet you for cash: your shop, kiosk or stall. Users only see cash-meetup agents with a cash point.</span>
+      <input className="input" placeholder="Shop or landmark, e.g. Shop 12, Allen Avenue" value={place} onChange={(e) => setPlace(e.target.value)} style={inputStyle} />
+      <div className="grid2">
+        <input className="input" placeholder="Area, city" value={area} onChange={(e) => setArea(e.target.value)} style={inputStyle} />
+        <input className="input" placeholder="Hours, e.g. 9am–7pm" value={hours} onChange={(e) => setHours(e.target.value)} style={inputStyle} />
+      </div>
+      <ErrorBox error={error} />
+      <button className="btn small accent" style={{ width: "100%" }} disabled={busy || !place.trim() || !area.trim()} onClick={async () => {
+        if (!wallet) return;
+        setBusy(true);
+        setError(null);
+        try {
+          const token = await anchorToken(wallet);
+          const r = await api.setCashPoint(a.address, token, { place, area, hours });
+          setEditing(false);
+          onSaved(r.agent);
+        } catch (e) {
+          setError(explainError(e));
+        } finally {
+          setBusy(false);
+        }
+      }}><Busy busy={busy}>Save cash point</Busy></button>
     </div>
   );
 }

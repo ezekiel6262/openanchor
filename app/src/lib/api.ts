@@ -1,4 +1,4 @@
-import type { AgentView, Deployment, DisputeView, TradeView } from "@openanchor/shared";
+import type { AgentView, Deployment, DisputeView, Signer, TradeView } from "@openanchor/shared";
 
 export interface TradeMeta {
   currency?: string;
@@ -12,6 +12,7 @@ export interface TradeMeta {
 export type TradeJson = TradeView & {
   meta: TradeMeta;
   agentName?: string;
+  agentCashPoint?: import("@openanchor/shared").CashPoint;
   agentInitials?: string;
   agentBond?: string;
   dispute?: DisputeView;
@@ -30,6 +31,29 @@ async function call<T>(path: string, init?: RequestInit & { json?: unknown }): P
   return body as T;
 }
 
+/**
+ * A SEP-10 token for the wallet's account: the anchor sends a challenge
+ * transaction, the wallet signs it (it is never submitted), and the anchor
+ * answers with a JWT. Cached for the session.
+ */
+export async function anchorToken(w: { publicKey: string; signer: Signer }): Promise<string> {
+  const key = `oa.sep10.${w.publicKey}`;
+  const hit = sessionStorage.getItem(key);
+  if (hit) {
+    try {
+      if (JSON.parse(atob(hit.split(".")[1])).exp * 1000 > Date.now() + 60_000) return hit;
+    } catch {
+      /* fetch a new one */
+    }
+  }
+  if (!w.signer.signTransaction) throw new Error("This wallet can't sign in to the anchor.");
+  const c = await call<{ transaction: string; network_passphrase: string }>(`/auth?account=${w.publicKey}`);
+  const { signedTxXdr } = await w.signer.signTransaction(c.transaction, { networkPassphrase: c.network_passphrase, address: w.publicKey });
+  const r = await call<{ token: string }>("/auth", { json: { transaction: signedTxXdr } });
+  sessionStorage.setItem(key, r.token);
+  return r.token;
+}
+
 export const api = {
   config: () => call<{ deployment: Deployment; homeDomain: string; publicUrl: string; lastSync: number }>("/api/config"),
   stats: () =>
@@ -38,6 +62,8 @@ export const api = {
     call<{ agents: AgentView[] }>(`/api/agents?${new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][])}`),
   allAgents: () => call<{ agents: AgentView[] }>("/api/agents?all=1"),
   agent: (address: string) => call<{ agent: AgentView; ratings: { stars: number }[] }>(`/api/agents/${address}`),
+  setCashPoint: (address: string, token: string, cp: { place: string; area: string; hours: string }) =>
+    call<{ agent: AgentView }>(`/api/agents/${address}/cashpoint`, { method: "PUT", json: cp, headers: { Authorization: `Bearer ${token}` } }),
   refreshAgent: (address: string) => call<{ agent: AgentView }>(`/api/agents/${address}/refresh`, { method: "POST" }),
   requests: (address: string) =>
     call<{ requests: { id: string; amount: string; currency: string; localAmount: string; method: string; account: string; startedAt: string }[] }>(`/api/agents/${address}/requests`),

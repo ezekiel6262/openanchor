@@ -60,8 +60,20 @@ export interface AgentView {
   profile?: AgentProfile;
 }
 
+/** Where a cash-meetup agent can be found: a shop, kiosk or stall. Off-chain, set by the agent. */
+export interface CashPoint {
+  /** Street address or landmark, e.g. "Shop 12, Allen Avenue". */
+  place: string;
+  /** Area and city, e.g. "Ikeja, Lagos". */
+  area: string;
+  /** Opening hours as written by the agent, e.g. "Mon–Sat 9am–7pm". */
+  hours: string;
+  updatedAt: number;
+}
+
 export interface AgentProfile {
   initials: string;
+  cashPoint?: CashPoint;
   city?: string;
   distanceKm?: number;
   avgPayMins?: number;

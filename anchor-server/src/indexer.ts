@@ -24,6 +24,12 @@ export const disputes = new Map<number, DisputeView>();
 export const events = new EventEmitter();
 export let lastSync = 0;
 
+/** The agent as shown to users: on-chain state plus its off-chain cash point, read fresh from the store. */
+export function shown(a: AgentView): AgentView {
+  const cashPoint = db.cashPoints?.[a.address];
+  return cashPoint ? { ...a, profile: { ...(a.profile ?? { initials: initials(a.name) }), cashPoint } } : a;
+}
+
 export async function refreshAgent(address: string): Promise<AgentView> {
   const { registry } = await reader();
   const [a, max] = await Promise.all([

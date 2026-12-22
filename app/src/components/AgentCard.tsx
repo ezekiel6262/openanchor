@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { REFERENCE_RATES, type AgentView } from "@openanchor/shared";
+import { REFERENCE_RATES, type AgentView, type CashPoint } from "@openanchor/shared";
 import { Icon } from "./Icon";
 import { usdc } from "@/lib/format";
 
@@ -39,12 +39,26 @@ export function AgentCard({ a, href, best, currency }: { a: AgentView; href: str
           <span className="tiny muted">{currency}/USDC · fee {(a.rateBps / 100).toFixed(1)}%</span>
         </div>
       </div>
+      {a.profile?.cashPoint && <CashPointLine cp={a.profile.cashPoint} />}
       <div className="grid3" style={{ background: "var(--soft)", borderRadius: 14, padding: "10px 12px" }}>
         <Mini k="Bond locked" v={usdc(a.bond, 0)} />
         <Mini k="Trades" v={String(a.tradesCompleted)} />
         <Mini k="Pays in" v={a.profile?.avgPayMins ? `~${a.profile.avgPayMins} min` : "—"} />
       </div>
     </Link>
+  );
+}
+
+/** The agent's cash point: where users collect or hand over cash. */
+export function CashPointLine({ cp, dark }: { cp: CashPoint; dark?: boolean }) {
+  return (
+    <div className="row" style={{ gap: 8, alignItems: "flex-start" }}>
+      <Icon name="pin" size={16} color={dark ? "var(--accent)" : "var(--ink)"} />
+      <div className="col" style={{ gap: 1, minWidth: 0 }}>
+        <span className="small b">Cash point: {cp.place}</span>
+        <span className="tiny muted">{cp.area}{cp.hours ? ` · ${cp.hours}` : ""}</span>
+      </div>
+    </div>
   );
 }
 

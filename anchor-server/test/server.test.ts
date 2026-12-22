@@ -24,6 +24,7 @@ const { createApp } = await import("../src/server.ts");
 const { agents } = await import("../src/indexer.ts");
 const { match } = await import("../src/matching.ts");
 const { config } = await import("../src/config.ts");
+const { db } = await import("../src/store.ts");
 
 let server: Server;
 let base = "";
@@ -183,11 +184,42 @@ describe("SEP-24", () => {
   });
 });
 
+describe("cash points", () => {
+  test("only the agent itself can publish its cash point, and agents show it", async () => {
+    const me = Keypair.random();
+    const a = agent({ name: "Kiosk", address: me.publicKey(), methods: ["cash"] });
+    agents.set(a.address, a);
+    const put = (token: string | undefined, body: unknown) =>
+      json(`/api/agents/${a.address}/cashpoint`, { method: "PUT", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+    const cp = { place: "Shop 12, Allen Avenue", area: "Ikeja, Lagos", hours: "Mon–Sat 9am–7pm" };
+
+    assert.equal((await put(undefined, cp)).status, 403);
+    const stranger = await login();
+    assert.equal((await put(stranger.body.token, cp)).status, 403);
+
+    const owner = await login(me);
+    assert.equal((await put(owner.body.token, { place: "", area: "Ikeja" , hours: "x"})).status, 400);
+    const ok = await put(owner.body.token, cp);
+    assert.equal(ok.status, 200);
+    assert.equal(ok.body.agent.profile.cashPoint.place, cp.place);
+    const shownAgent = await json(`/api/agents/${a.address}`);
+    assert.equal(shownAgent.body.agent.profile.cashPoint.area, "Ikeja, Lagos");
+
+    assert.equal((await put(owner.body.token, { place: "", area: "", hours: "" })).status, 200);
+    assert.equal((await json(`/api/agents/${a.address}`)).body.agent.profile?.cashPoint, undefined);
+    agents.delete(a.address);
+  });
+});
+
 describe("matching", () => {
   test("filters by online, bond, country and method", () => {
     assert.deepEqual(match({ amount: "50", currency: "NGN", method: "bank" }).map((a) => a.name), ["Cheap", "Big"]);
     assert.deepEqual(match({ amount: "150", currency: "NGN" }).map((a) => a.name), ["Big"]);
+    // Cash meetups need a published cash point.
+    assert.deepEqual(match({ amount: "50", currency: "NGN", method: "cash" }), []);
+    db.cashPoints[big.address] = { place: "Shop 12, Allen Avenue", area: "Ikeja, Lagos", hours: "9am–7pm", updatedAt: 1 };
     assert.deepEqual(match({ amount: "50", currency: "NGN", method: "cash" }).map((a) => a.name), ["Big"]);
+    delete db.cashPoints[big.address];
     assert.deepEqual(match({ amount: "50", currency: "GHS" }).map((a) => a.name), ["Accra"]);
     assert.deepEqual(match({ amount: "9000", currency: "NGN" }), []);
   });
@@ -227,7 +259,7 @@ describe("SEP-38", () => {
 
 describe("store claims", () => {
   test("only one of several concurrent claims on a record wins, and a fresh claim blocks later ones", async () => {
-    const { claim, db } = await import("../src/store.ts");
+    const { claim } = await import("../src/store.ts");
     (db.sep24 as Record<string, unknown>)["claim-test"] = { id: "claim-test", kind: "withdrawal", status: "pending_user_transfer_start" };
     const results = await Promise.all([1, 2, 3, 4].map(() => claim("sep24", "claim-test", "openClaim")));
     assert.equal(results.filter(Boolean).length, 1);

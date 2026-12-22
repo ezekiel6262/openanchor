@@ -32,7 +32,7 @@ import {
 } from "@openanchor/shared";
 import { config } from "./config.ts";
 import { send, submitAs } from "./chain.ts";
-import { agents, disputes, events, refreshAgent, refreshTrade, trades } from "./indexer.ts";
+import { agents, disputes, events, refreshAgent, refreshTrade, shown, trades } from "./indexer.ts";
 import { match } from "./matching.ts";
 import { requireAuth, type AuthedRequest } from "./sep10.ts";
 import { claim, db, recordTradeTx, save, tradeMeta, type Sep24Tx } from "./store.ts";
@@ -396,7 +396,7 @@ export function sep24Router() {
     if (!t) return;
     const q = req.query as Record<string, string>;
     res.json({
-      agents: match({ amount: q.amount, method: q.method as MethodKey, currency: q.currency, sort: q.sort as never, exclude: t.account }),
+      agents: match({ amount: q.amount, method: q.method as MethodKey, currency: q.currency, sort: q.sort as never, exclude: t.account }).map(shown),
     });
   });
 

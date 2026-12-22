@@ -47,6 +47,8 @@ Built for **Stellar Hacks: Full Orbit**. Everything on the site is live: Circle'
 4. The user checks the money arrived, then shows a **QR code**. It is a Soroban auth entry for `escrow.release(id)`, signed with the user's passkey wallet and valid for about 5 minutes. The agent scans it, and the server relays it on-chain. Nothing can be released without the user's signature.
 5. If the agent never pays, anyone can call `refund_after_deadline` once the window ends, and the USDC goes back to the user. Once the agent has marked the payment sent, only a dispute can settle the trade.
 
+**Cash meetups and cash points:** an agent who pays out in cash publishes a **cash point**: the shop, kiosk or stall where users find them, with the area and opening hours. Only agents with a cash point are listed when a user picks "Cash meetup", and the cash point shows on the agent's card, its profile and the trade screen ("Meet at"). The agent saves it with a SEP-10 sign-in: the wallet signs a challenge transaction, which is never submitted and costs nothing. At the counter, the user counts the notes, then shows the release QR code; the agent scans it to collect the USDC. The USDC stays in escrow until the user has the cash in hand.
+
 **Cash in (local money → USDC):** the same flow in reverse. The agent locks their own USDC in escrow for the user, the user hands over the cash, and the agent signs the release. If the user never pays, the trade expires and the agent is not blamed.
 
 **Disputes:** the user, agent or funder can `open_dispute`, which freezes the escrow. Both sides `submit_evidence`; only hashes go on-chain, and the text and files stay on the server. The arbiter then calls `rule`:
@@ -175,7 +177,7 @@ Other commands:
 
 | On-chain (Soroban, testnet) | Off-chain (anchor server) |
 |---|---|
-| Agent registration, profile flags, fee, online status, tier | Display profile: initials, city, reviews, bio |
+| Agent registration, profile flags, fee, online status, tier | Display profile: initials, cash point (place, area, hours), ratings |
 | Bonds: deposit, lock per trade, unbond after 7 days, withdraw | Matching and sorting agents for a request |
 | Escrow of every trade's USDC, deadlines, refunds | SEP-1/10/24/38 endpoints and the hosted SEP-24 page |
 | Release only with the funder's signature (the QR auth entry) | Holding the signed QR auth entry for 5 min under a 6-digit code |

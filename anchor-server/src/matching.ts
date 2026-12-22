@@ -6,6 +6,7 @@
 import { REFERENCE_RATES, toUnits, type AgentView, type MethodKey } from "@openanchor/shared";
 import { config } from "./config.ts";
 import { agents } from "./indexer.ts";
+import { db } from "./store.ts";
 
 export type Sort = "best_rate" | "fastest" | "highest_bond";
 
@@ -24,6 +25,8 @@ export function match(q: MatchQuery): AgentView[] {
     (a) =>
       a.online &&
       !config.delistedAgents.has(a.address) &&
+      // A cash meetup needs somewhere to meet: only agents with a published cash point.
+      (q.method !== "cash" || !!db.cashPoints?.[a.address]) &&
       a.address !== q.exclude &&
       (!country || a.country === country) &&
       (!q.method || a.methods.includes(q.method)) &&

@@ -98,12 +98,14 @@ interface Data {
   /** Per-trade off-chain details (local amount, currency, payout details). */
   tradeMeta: Record<string, { currency?: string; localAmount?: string; fee?: string; payoutDetails?: string; sep24Id?: string; txs?: Record<string, string> }>;
   ratings: Record<string, { tradeId: number; stars: number; by: string }[]>;
+  /** Cash points (shop, kiosk, stall) by agent address, set by the agent over SEP-10. */
+  cashPoints: Record<string, import("@openanchor/shared").CashPoint>;
   /** Latest live FX rates ("latest"), shared by all instances. */
   fx: Record<string, FxRates>;
   horizonCursor?: string;
 }
 
-const empty = (): Data => ({ sep24: {}, handshakes: {}, quotes: {}, evidence: {}, tradeMeta: {}, ratings: {}, fx: {} });
+const empty = (): Data => ({ sep24: {}, handshakes: {}, quotes: {}, evidence: {}, tradeMeta: {}, ratings: {}, cashPoints: {}, fx: {} });
 const COLLECTIONS = Object.keys(empty()) as (keyof Omit<Data, "horizonCursor">)[];
 
 // ----- backends -----

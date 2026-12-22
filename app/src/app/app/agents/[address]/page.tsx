@@ -2,7 +2,7 @@
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { explainError, METHOD_LABEL, toUnits, type MethodKey } from "@openanchor/shared";
-import { completionRate, rating } from "@/components/AgentCard";
+import { CashPointLine, completionRate, rating } from "@/components/AgentCard";
 import { Icon } from "@/components/Icon";
 import { Busy, ErrorBox, Spinner, TopBar, usePoll } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -78,6 +78,12 @@ function ProfileInner() {
           <Stat k="Avg. pay time" v={a.profile?.avgPayMins ? `${a.profile.avgPayMins} min` : "—"} />
           <Stat k="Disputes lost" v={String(a.disputesLost)} />
         </div>
+        {a.profile?.cashPoint && (
+          <div className="col" style={{ gap: 10 }}>
+            <span className="section-title">Cash point</span>
+            <div className="card"><CashPointLine cp={a.profile.cashPoint} /></div>
+          </div>
+        )}
         <div className="col" style={{ gap: 10 }}>
           <span className="section-title">Pays out by</span>
           <div className="pill-tabs">{a.methods.map((m) => <span key={m} className="chip white">{METHOD_LABEL[m]}</span>)}</div>
