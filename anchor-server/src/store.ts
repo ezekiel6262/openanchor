@@ -147,6 +147,7 @@ function fileBackend(): Backend {
 function blobBackend(): Backend {
   const PATH = `${config.blobPrefix}/store.json`;
   const sdk = import("@vercel/blob");
+  const strong = (tag?: string) => tag?.replace(/^W\//, "");
   const text = async (stream: ReadableStream | null) => (stream ? new Response(stream).text() : "");
   // A read-write token if there is one; otherwise Vercel's OIDC token for the connected store.
   const auth = () =>
@@ -155,10 +156,11 @@ function blobBackend(): Backend {
     name: "blob",
     async read(etag) {
       const { get } = await sdk;
-      const r = await get(PATH, { access: "private", useCache: false, ifNoneMatch: etag, ...auth() });
+      // Uncompressed: a gzipped response can carry a weak ETag, which `ifMatch` never matches.
+      const r = await get(PATH, { access: "private", useCache: false, ifNoneMatch: etag, headers: { "accept-encoding": "identity" }, ...auth() });
       if (!r) return { data: null };
       if (r.statusCode === 304) return { data: null, etag, notModified: true };
-      return { data: JSON.parse(await text(r.stream)), etag: r.blob.etag };
+      return { data: JSON.parse(await text(r.stream)), etag: strong(r.blob.etag) };
     },
     async write(data, etag) {
       const { put, BlobPreconditionFailedError } = await sdk;
@@ -172,9 +174,12 @@ function blobBackend(): Backend {
           ...(etag ? { ifMatch: etag } : {}),
           ...auth(),
         });
-        return r.etag;
+        return strong(r.etag) ?? r.etag;
       } catch (e) {
-        if (e instanceof BlobPreconditionFailedError) return "conflict";
+        if (e instanceof BlobPreconditionFailedError) {
+          console.warn(`store: write conflict (ifMatch ${etag?.slice(0, 12)})`);
+          return "conflict";
+        }
         throw e;
       }
     },
