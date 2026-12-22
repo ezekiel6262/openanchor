@@ -27,7 +27,13 @@ export const DISPUTE_REASONS = [
   "I received less than agreed",
   "Agent stopped replying",
   "Something else",
+  // Raised by the agent:
+  "I paid, but the user won't confirm",
+  "The user never handed over the cash",
 ] as const;
+/** Which reasons each side can pick when opening a dispute. */
+export const USER_REASONS = [0, 1, 2, 3];
+export const AGENT_REASONS = [4, 5, 3];
 
 /** On-chain agent record, with amounts as decimal strings. */
 export interface AgentView {

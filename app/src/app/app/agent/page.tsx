@@ -186,7 +186,11 @@ function TradeReq({ t, busy, act, chain }: {
     );
   }
   if (out && t.status === "paid") {
-    return <Req tag="OUT" title={title} sub="Waiting for the user's release code" button={<Link className="btn small" href="/app/scan">Scan code</Link>} />;
+    return <Req tag="OUT" title={title} sub="Waiting for the user's release code" button={
+      <div className="col" style={{ gap: 6, alignItems: "flex-end" }}>
+        <Link className="btn small" href="/app/scan">Scan code</Link>
+        <Link className="tiny link u" href={`/app/trade/${t.id}/dispute`}>User not confirming?</Link>
+      </div>} />;
   }
   if (!out && (t.status === "accepted" || t.status === "paid")) {
     return <Req tag="IN" title={title} sub={`${sub} · count it before releasing`} button={<button className="btn small" disabled={!!busy} onClick={async () => {
