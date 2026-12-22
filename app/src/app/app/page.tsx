@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { ErrorBox, Logo, Spinner } from "@/components/ui";
 import { useWallet } from "@/lib/useWallet";
+import type { Deployment } from "@openanchor/shared";
 import {
   accountState,
   connectFreighter,
@@ -23,7 +24,7 @@ const ONBOARD_SWAP_XLM = "1000";
 
 export default function Welcome() {
   const router = useRouter();
-  const { wallet, locked, ready, deployment, setWallet } = useWallet();
+  const { wallet, locked, ready, getDeployment, setWallet } = useWallet();
   const [busy, setBusy] = useState<string | null>(null);
   const [step, setStep] = useState(-1);
   const [error, setError] = useState<string | null>(null);
@@ -34,8 +35,7 @@ export default function Welcome() {
   }, [ready, wallet, step, router]);
 
   /** Friendbot + USDC trustline + a DEX swap, so a brand-new wallet can trade right away. */
-  async function onboard(w: ActiveWallet) {
-    if (!deployment) throw new Error("Still loading network config, try again");
+  async function onboard(w: ActiveWallet, deployment: Deployment) {
     const s = await accountState(w.publicKey, deployment);
     setStep(0);
     if (!s.exists) await friendbot(w.publicKey);
@@ -53,7 +53,9 @@ export default function Welcome() {
     setError(null);
     setBusy(label);
     try {
-      await onboard(await make());
+      // Wait for the network config first, so a failure can't leave a half-made wallet behind.
+      const deployment = await getDeployment();
+      await onboard(await make(), deployment);
     } catch (e) {
       setError((e as Error).message);
       setStep(-1);

@@ -1,11 +1,13 @@
 "use client";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { clients, type Clients, type Deployment } from "@openanchor/shared";
 import { api } from "./api";
 import { accountState, forget, resume, stored, type ActiveWallet } from "./wallet";
 
 interface Ctx {
   deployment?: Deployment;
+  /** The network config, waiting for it (with retries) if it hasn't loaded yet. */
+  getDeployment: () => Promise<Deployment>;
   wallet: ActiveWallet | null;
   /** A wallet exists on this device but needs a passkey unlock. */
   locked: boolean;
@@ -26,8 +28,28 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [balance, setBalance] = useState<Ctx["balance"]>(null);
 
+  const loading = useRef<Promise<Deployment> | null>(null);
+  const getDeployment = useCallback(() => {
+    loading.current ??= (async () => {
+      for (let i = 0; ; i++) {
+        try {
+          const { deployment: d } = await api.config();
+          setDeployment(d);
+          return d;
+        } catch (e) {
+          if (i >= 4) {
+            loading.current = null;
+            throw new Error(`Couldn't reach OpenAnchor: ${(e as Error).message}`);
+          }
+          await new Promise((r) => setTimeout(r, 1000 * (i + 1)));
+        }
+      }
+    })();
+    return loading.current;
+  }, []);
+
   useEffect(() => {
-    api.config().then((c) => setDeployment(c.deployment)).catch(() => undefined);
+    getDeployment().catch(() => undefined);
     const w = resume();
     setWallet(w);
     setLocked(!w && !!stored());
@@ -47,6 +69,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<Ctx>(
     () => ({
       deployment,
+      getDeployment,
       wallet,
       locked,
       ready,
@@ -57,9 +80,8 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       },
       refreshBalance,
       chain: async () => {
-        if (!deployment) throw new Error("Still loading network config");
         if (!wallet) throw new Error("Connect a wallet first");
-        return clients({ deployment, publicKey: wallet.publicKey, signer: wallet.signer });
+        return clients({ deployment: deployment ?? (await getDeployment()), publicKey: wallet.publicKey, signer: wallet.signer });
       },
       signOut: () => {
         forget();
@@ -67,7 +89,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         setBalance(null);
       },
     }),
-    [deployment, wallet, locked, ready, balance, refreshBalance],
+    [deployment, getDeployment, wallet, locked, ready, balance, refreshBalance],
   );
   return <WalletCtx.Provider value={value}>{children}</WalletCtx.Provider>;
 }
