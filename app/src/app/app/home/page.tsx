@@ -1,12 +1,13 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
-import { BottomNav, useCountdown, usePoll } from "@/components/ui";
+import { BottomNav, Busy, ErrorBox, TxLink, useCountdown, usePoll } from "@/components/ui";
 import { api, type TradeJson } from "@/lib/api";
 import { clock, short, usdc } from "@/lib/format";
 import { useWallet } from "@/lib/useWallet";
+import { swapQuote, swapXlmForUsdc } from "@/lib/wallet";
 import { ActivityRow } from "@/components/TradeRow";
 
 const ACTIVE = ["open", "accepted", "paid", "disputed"];
@@ -22,6 +23,11 @@ export default function Home() {
   const active = trades.find((t) => ACTIVE.includes(t.status));
   const hour = new Date().getHours();
   const hello = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  // Once shown, keep "Get USDC" up so its result stays visible after the balance refills.
+  const [needUsdc, setNeedUsdc] = useState(false);
+  useEffect(() => {
+    if (balance && Number(balance.usdc) < 100) setNeedUsdc(true);
+  }, [balance]);
   const name = wallet?.name || "Stellar user";
   const initials = name.split(/\s+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase();
 
@@ -59,6 +65,7 @@ export default function Home() {
         </div>
 
         {active && <ActiveTrade t={active} />}
+        {needUsdc && <GetUsdc />}
 
         <div className="row between">
           <span className="section-title">Recent activity</span>
@@ -70,6 +77,46 @@ export default function Home() {
         </div>
       </div>
       <BottomNav />
+    </div>
+  );
+}
+
+const SWAP_XLM = "500";
+
+/** Testnet USDC is Circle's: buy it with testnet XLM on the DEX, or get it from Circle's faucet. */
+function GetUsdc() {
+  const { wallet, getDeployment, balance, refreshBalance } = useWallet();
+  const [quote, setQuote] = useState<string | null>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [hash, setHash] = useState<string>();
+  useEffect(() => {
+    getDeployment().then((d) => swapQuote(SWAP_XLM, d)).then(setQuote).catch(() => setQuote(null));
+  }, [getDeployment]);
+  const canSwap = !!wallet && Number(balance?.xlm) > Number(SWAP_XLM) + 20 && !!quote;
+  async function swap() {
+    if (!wallet) return;
+    setBusy(true);
+    setError(null);
+    try {
+      setHash((await swapXlmForUsdc(wallet, await getDeployment(), SWAP_XLM)).hash);
+      await refreshBalance();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="card col" style={{ gap: 10 }}>
+      <span className="b">Get USDC</span>
+      <span className="small muted">
+        Buy Circle&apos;s testnet USDC with testnet XLM on the Stellar DEX{quote ? `: ${SWAP_XLM} XLM ≈ ${usdc(quote)} USDC` : ""}, or get it from{" "}
+        <a className="u" href="https://faucet.circle.com" target="_blank" rel="noreferrer">Circle&apos;s faucet</a> (pick Stellar testnet).
+      </span>
+      <ErrorBox error={error} />
+      {hash && <div className="small">Swapped · <TxLink hash={hash} /></div>}
+      <button className="btn small" disabled={!canSwap || busy} onClick={swap}><Busy busy={busy}>Swap {SWAP_XLM} XLM for USDC</Busy></button>
     </div>
   );
 }
