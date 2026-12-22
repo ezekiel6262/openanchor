@@ -6,6 +6,7 @@
   "scripts": {
     "deploy": "tsx deploy.ts",
     "sep24": "tsx sep24-wallet.ts",
+    "pos": "tsx pos.ts",
     "typecheck": "tsc --noEmit",
     "print-env": "tsx print-env.ts"
   },

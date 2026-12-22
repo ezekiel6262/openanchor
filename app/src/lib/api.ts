@@ -54,6 +54,25 @@ export async function anchorToken(w: { publicKey: string; signer: Signer }): Pro
   return r.token;
 }
 
+export interface ChargeJson {
+  id: string;
+  merchant: string;
+  merchantName: string;
+  local: string;
+  currency: string;
+  amount: string;
+  rate: number;
+  note?: string;
+  memo: string;
+  uri: string;
+  createdAt: number;
+  expiresAt: number;
+  status: "pending" | "paid";
+  paidTx?: string;
+  payer?: string;
+  paidAt?: number;
+}
+
 export const api = {
   config: () => call<{ deployment: Deployment; homeDomain: string; publicUrl: string; lastSync: number }>("/api/config"),
   stats: () =>
@@ -62,6 +81,10 @@ export const api = {
     call<{ agents: AgentView[] }>(`/api/agents?${new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][])}`),
   allAgents: () => call<{ agents: AgentView[] }>("/api/agents?all=1"),
   agent: (address: string) => call<{ agent: AgentView; ratings: { stars: number }[] }>(`/api/agents/${address}`),
+  createCharge: (token: string, body: { local: number; currency: string; note?: string; name?: string }) =>
+    call<{ charge: ChargeJson }>("/api/charges", { json: body, headers: { Authorization: `Bearer ${token}` } }),
+  charge: (id: string) => call<{ charge: ChargeJson }>(`/api/charges/${id}`),
+  sales: (merchant: string) => call<{ charges: ChargeJson[] }>(`/api/charges?merchant=${merchant}`),
   setCashPoint: (address: string, token: string, cp: { place: string; area: string; hours: string }) =>
     call<{ agent: AgentView }>(`/api/agents/${address}/cashpoint`, { method: "PUT", json: cp, headers: { Authorization: `Bearer ${token}` } }),
   refreshAgent: (address: string) => call<{ agent: AgentView }>(`/api/agents/${address}/refresh`, { method: "POST" }),

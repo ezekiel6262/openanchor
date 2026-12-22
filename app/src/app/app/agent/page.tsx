@@ -116,6 +116,7 @@ export default function AgentMode() {
             if (await act("rates", async () => send(await c.registry.update_profile({ agent: a.address, methods: flags(methods), rate_bps: bps, online: a.online })))) setPanel(null);
           }} />}
         </div>
+        <Link href="/app/charge" className="btn small" style={{ width: "100%", background: "#1c1c1c", color: "#fff", border: "1.5px solid #3a3a3a" }}><Icon name="tag" size={16} color="var(--accent)" /> Charge a customer (point of sale)</Link>
         {a.methods.includes("cash") && <CashPointCard a={a} onSaved={(n) => { setData((d) => (d ? { ...d, agent: n } : d)); setToast("Cash point saved"); }} />}
         <div className="grid3">
           <div className="stat"><span className="k">Earned</span><span className="v">{earned.toFixed(2)}</span></div>

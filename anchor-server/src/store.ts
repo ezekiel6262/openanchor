@@ -16,6 +16,28 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { resolve } from "node:path";
 import { config } from "./config.ts";
 
+/** A point-of-sale charge: a signed SEP-7 request for USDC, paid straight to the merchant. */
+export interface Charge {
+  id: string;
+  merchant: string;
+  merchantName: string;
+  /** Price as the merchant typed it, in local currency. */
+  local: string;
+  currency: string;
+  /** USDC to pay, at the live mid-market rate when the charge was made. */
+  amount: string;
+  rate: number;
+  note?: string;
+  memo: string;
+  uri: string;
+  createdAt: number;
+  expiresAt: number;
+  status: "pending" | "paid";
+  paidTx?: string;
+  payer?: string;
+  paidAt?: number;
+}
+
 export interface Sep24Tx {
   id: string;
   /** Set by the one instance that opens this withdrawal's escrow (see `claim`). */
@@ -100,12 +122,13 @@ interface Data {
   ratings: Record<string, { tradeId: number; stars: number; by: string }[]>;
   /** Cash points (shop, kiosk, stall) by agent address, set by the agent over SEP-10. */
   cashPoints: Record<string, import("@openanchor/shared").CashPoint>;
+  charges: Record<string, Charge>;
   /** Latest live FX rates ("latest"), shared by all instances. */
   fx: Record<string, FxRates>;
   horizonCursor?: string;
 }
 
-const empty = (): Data => ({ sep24: {}, handshakes: {}, quotes: {}, evidence: {}, tradeMeta: {}, ratings: {}, cashPoints: {}, fx: {} });
+const empty = (): Data => ({ sep24: {}, handshakes: {}, quotes: {}, evidence: {}, tradeMeta: {}, ratings: {}, cashPoints: {}, charges: {}, fx: {} });
 const COLLECTIONS = Object.keys(empty()) as (keyof Omit<Data, "horizonCursor">)[];
 
 // ----- backends -----

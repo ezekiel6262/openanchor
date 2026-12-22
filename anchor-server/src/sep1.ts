@@ -10,6 +10,7 @@ export function stellarToml(): string {
 VERSION = "2.7.0"
 NETWORK_PASSPHRASE = "${TESTNET.passphrase}"
 SIGNING_KEY = "${config.sep10.publicKey()}"
+URI_REQUEST_SIGNING_KEY = "${config.sep10.publicKey()}"
 WEB_AUTH_ENDPOINT = "${u}/auth"
 TRANSFER_SERVER_SEP0024 = "${u}/sep24"
 ANCHOR_QUOTE_SERVER = "${u}/sep38"

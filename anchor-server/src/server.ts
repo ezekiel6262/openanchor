@@ -9,6 +9,7 @@ import cors from "cors";
 import express from "express";
 import { config, ROOT } from "./config.ts";
 import { apiRouter } from "./api.ts";
+import { chargesRouter } from "./charges.ts";
 import { startKeeper } from "./keeper.ts";
 import { startIndexer } from "./indexer.ts";
 import { sep1Router } from "./sep1.ts";
@@ -32,6 +33,7 @@ export function createApp() {
   app.use("/sep24", sep24Router());
   app.use("/sep38", sep38Router());
   app.use("/api", apiRouter());
+  app.use("/api", chargesRouter());
   app.get("/health", (_req, res) => res.json({ ok: true }));
   return app;
 }

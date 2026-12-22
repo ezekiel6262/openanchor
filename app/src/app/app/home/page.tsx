@@ -56,11 +56,12 @@ export default function Home() {
               On Stellar testnet · {short(wallet?.publicKey)} {wallet?.kind === "freighter" ? "· Freighter" : wallet?.kind === "passkey" ? "· Passkey" : ""}
             </div>
           </div>
-          <div className="grid3" style={{ gridTemplateColumns: "repeat(4,1fr)" }}>
+          <div className="grid3" style={{ gridTemplateColumns: "repeat(5,1fr)" }}>
             <Action href="/app/cash?kind=in" icon="down" label="Cash in" dark />
             <Action href="/app/cash?kind=out" icon="up" label="Cash out" dark />
             <Action href="/app/send" icon="send" label="Send" />
             <Action href="/app/scan" icon="scan" label="Scan" />
+            <Action href="/app/charge" icon="tag" label="Charge" />
           </div>
         </div>
 

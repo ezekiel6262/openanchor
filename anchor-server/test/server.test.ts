@@ -184,6 +184,29 @@ describe("SEP-24", () => {
   });
 });
 
+describe("point of sale (SEP-7 charges)", () => {
+  test("stellar.toml publishes the key that signs payment requests", async () => {
+    const toml = await (await get("/.well-known/stellar.toml")).text();
+    assert.match(toml, new RegExp(`URI_REQUEST_SIGNING_KEY = "${config.sep10.publicKey()}"`));
+  });
+
+  test("prices in USDC, rounding up to 7 decimals", async () => {
+    const { usdcFor } = await import("../src/charges.ts");
+    assert.equal(usdcFor(2000, 1378.74), "1.4505999");
+    assert.equal(usdcFor(1378.74, 1378.74), "1.0000000");
+  });
+
+  test("only a signed-in merchant who can receive USDC gets a charge", async () => {
+    const post = (token?: string) => json("/api/charges", { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ local: 2000, currency: "NGN" }) });
+    assert.equal((await post()).status, 403);
+    const m = await login();
+    const r = await post(m.body.token); // a fresh key has no account, so no USDC trustline
+    assert.equal(r.status, 400);
+    assert.match(r.body.error, /trustline/);
+    assert.equal((await json("/api/charges/nope")).status, 404);
+  });
+});
+
 describe("cash points", () => {
   test("only the agent itself can publish its cash point, and agents show it", async () => {
     const me = Keypair.random();
