@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { explainError, formatLocal, REFERENCE_RATES } from "@openanchor/shared";
@@ -81,6 +82,7 @@ export default function Charge() {
             <div className="kv"><span className="k">Rate</span><span className="v">{charge.rate.toLocaleString("en-US", { maximumFractionDigits: 2 })} {charge.currency}/USDC</span></div>
           </div>
           <div className="spacer" />
+          <Link className="small u center" href={`/app/sale/${charge.id}`}>View and share the receipt</Link>
           <button className="btn" onClick={reset}>New charge</button>
         </div>
       </div>
@@ -137,10 +139,10 @@ export default function Charge() {
             <span className="section-title" style={{ marginTop: 8 }}>Recent sales</span>
             <div className="card" style={{ padding: "4px 16px" }}>
               {sales.map((s) => (
-                <div key={s.id} className="kv">
+                <Link key={s.id} href={`/app/sale/${s.id}`} className="kv">
                   <span className="k">{s.note ?? "Sale"}<br /><span className="tiny muted">{new Date((s.paidAt ?? 0) * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span></span>
-                  <span className="v">{formatLocal(s.local, s.currency)}<br /><span className="tiny"><TxLink hash={s.paidTx} label={`${usdc(s.amount, 2)} USDC`} /></span></span>
-                </div>
+                  <span className="v">{formatLocal(s.local, s.currency)}<br /><span className="tiny">{usdc(s.amount, 2)} USDC</span></span>
+                </Link>
               ))}
             </div>
           </>

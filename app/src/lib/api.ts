@@ -85,6 +85,8 @@ export const api = {
     call<{ charge: ChargeJson }>("/api/charges", { json: body, headers: { Authorization: `Bearer ${token}` } }),
   charge: (id: string) => call<{ charge: ChargeJson }>(`/api/charges/${id}`),
   sales: (merchant: string) => call<{ charges: ChargeJson[] }>(`/api/charges?merchant=${merchant}`),
+  purchases: (payer: string) => call<{ charges: ChargeJson[] }>(`/api/charges?payer=${payer}`),
+  chargeByMemo: (memo: string) => call<{ charge: ChargeJson }>(`/api/charges/memo/${encodeURIComponent(memo)}`),
   setCashPoint: (address: string, token: string, cp: { place: string; area: string; hours: string }) =>
     call<{ agent: AgentView }>(`/api/agents/${address}/cashpoint`, { method: "PUT", json: cp, headers: { Authorization: `Bearer ${token}` } }),
   refreshAgent: (address: string) => call<{ agent: AgentView }>(`/api/agents/${address}/refresh`, { method: "POST" }),

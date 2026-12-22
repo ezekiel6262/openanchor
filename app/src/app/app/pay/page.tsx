@@ -6,6 +6,7 @@ import { Asset, Horizon, Memo, Operation, TransactionBuilder } from "@stellar/st
 import { parsePayUri, TESTNET, verifyPayUri } from "@openanchor/shared";
 import { Icon } from "@/components/Icon";
 import { Busy, ErrorBox, Spinner, TopBar, TxLink } from "@/components/ui";
+import { api } from "@/lib/api";
 import { short, usdc } from "@/lib/format";
 import { useWallet } from "@/lib/useWallet";
 
@@ -29,6 +30,7 @@ function PayInner() {
   const [busy, setBusy] = useState(false);
   const [hash, setHash] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<string | null>(null);
 
   const req = useMemo(() => {
     try {
@@ -52,6 +54,25 @@ function PayInner() {
   // Unknown until the balance loads: don't warn, but don't allow paying yet either.
   const enough = !isUsdc || !balance || Number(balance.usdc) >= Number(ok?.amount ?? 0);
   const [merchant, ...rest] = (ok?.msg ?? "").split(": ");
+
+  // A charge made on OpenAnchor: once the payment is on the ledger, ask the
+  // anchor to record it and fetch the receipt (the memo names the charge).
+  const ours = !!ok?.memo?.startsWith("oa-pay-") && typeof window !== "undefined" && ok.originDomain === window.location.host;
+  useEffect(() => {
+    if (!hash || !ours || !ok?.memo) return;
+    let alive = true;
+    const memo = ok.memo;
+    (async () => {
+      for (let i = 0; i < 20 && alive; i++) {
+        const c = await api.chargeByMemo(memo).then((x) => x.charge).catch(() => null);
+        if (c?.status === "paid") return alive && setReceipt(c.id);
+        await new Promise((res) => setTimeout(res, 2000));
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [hash, ours, ok?.memo]);
 
   async function pay() {
     if (!wallet || !ok?.amount) return;
@@ -93,6 +114,7 @@ function PayInner() {
             <div className="kv"><span className="k">Payment tx</span><span className="v"><TxLink hash={hash} /></span></div>
           </div>
           <div className="spacer" />
+          {ours && (receipt ? <Link className="btn accent" href={`/app/sale/${receipt}`}>View receipt</Link> : <span className="small center muted">Getting your receipt…</span>)}
           <Link className="btn" href="/app/home">Done</Link>
         </div>
       </div>

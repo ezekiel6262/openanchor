@@ -205,6 +205,21 @@ describe("point of sale (SEP-7 charges)", () => {
     assert.match(r.body.error, /trustline/);
     assert.equal((await json("/api/charges/nope")).status, 404);
   });
+
+  test("sales and purchases list only paid charges, by merchant or by payer", async () => {
+    const shop = Keypair.random().publicKey(), buyer = Keypair.random().publicKey();
+    const base = { merchantName: "Shop", local: "100.00", currency: "NGN", amount: "0.0700000", rate: 1400, memo: "", uri: "", createdAt: 1, expiresAt: 2 };
+    db.charges.t1 = { ...base, id: "t1", merchant: shop, memo: "oa-pay-t1", status: "paid", payer: buyer, paidTx: "ab", paidAt: 5 };
+    db.charges.t2 = { ...base, id: "t2", merchant: shop, memo: "oa-pay-t2", status: "pending" };
+    assert.deepEqual((await json(`/api/charges?merchant=${shop}`)).body.charges.map((c: { id: string }) => c.id), ["t1"]);
+    assert.deepEqual((await json(`/api/charges?payer=${buyer}`)).body.charges.map((c: { id: string }) => c.id), ["t1"]);
+    assert.deepEqual((await json(`/api/charges?payer=${shop}`)).body.charges, []);
+    assert.equal((await json("/api/charges?payer=nope")).status, 400);
+    assert.equal((await json("/api/charges/memo/oa-pay-t1")).body.charge.id, "t1");
+    assert.equal((await json("/api/charges/memo/oa-pay-zz")).status, 404);
+    delete db.charges.t1;
+    delete db.charges.t2;
+  });
 });
 
 describe("cash points", () => {

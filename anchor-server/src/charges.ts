@@ -90,11 +90,28 @@ export function chargesRouter() {
     res.json({ charge: await checkCharge(c).catch(() => c) });
   });
 
-  /** A merchant's recent sales. */
+  /**
+   * The charge a payment memo belongs to. A paying wallet knows only the link,
+   * so this is how it finds its receipt (and makes sure the sale is recorded
+   * even if the merchant's screen was closed).
+   */
+  r.get("/charges/memo/:memo", async (req, res) => {
+    const memo = String(req.params.memo);
+    const c = Object.values(db.charges).find((x) => x.memo === memo);
+    if (!c) return res.status(404).json({ error: "no such charge" });
+    res.json({ charge: await checkCharge(c).catch(() => c) });
+  });
+
+  /** Paid charges: a merchant's sales (?merchant=) or a customer's purchases (?payer=). */
   r.get("/charges", (req, res) => {
     const m = String(req.query.merchant ?? "");
-    if (!StrKey.isValidEd25519PublicKey(m)) return res.status(400).json({ error: "merchant address required" });
-    const list = Object.values(db.charges).filter((c) => c.merchant === m && c.status === "paid").sort((a, b) => (b.paidAt ?? 0) - (a.paidAt ?? 0)).slice(0, 20);
+    const p = String(req.query.payer ?? "");
+    const key = StrKey.isValidEd25519PublicKey(m) ? m : StrKey.isValidEd25519PublicKey(p) ? p : null;
+    if (!key) return res.status(400).json({ error: "merchant or payer address required" });
+    const list = Object.values(db.charges)
+      .filter((c) => c.status === "paid" && (key === m ? c.merchant === m : c.payer === p))
+      .sort((a, b) => (b.paidAt ?? 0) - (a.paidAt ?? 0))
+      .slice(0, 20);
     res.json({ charges: list });
   });
 
