@@ -3,7 +3,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { ErrorBox, Logo, Spinner } from "@/components/ui";
-import { api } from "@/lib/api";
 import { useWallet } from "@/lib/useWallet";
 import {
   accountState,
@@ -13,12 +12,14 @@ import {
   friendbot,
   passkeysSupported,
   stored,
+  swapXlmForUsdc,
   trustUsdc,
   unlock,
   type ActiveWallet,
 } from "@/lib/wallet";
 
-const STEPS = ["Create account on testnet", "Add USDC to the account", "Get 500 test USDC"];
+const STEPS = ["Create account on testnet (Friendbot)", "Add Circle USDC to the account", "Swap 1,000 XLM for USDC on the Stellar DEX"];
+const ONBOARD_SWAP_XLM = "1000";
 
 export default function Welcome() {
   const router = useRouter();
@@ -32,7 +33,7 @@ export default function Welcome() {
     if (ready && wallet && step === -1) router.replace("/app/home");
   }, [ready, wallet, step, router]);
 
-  /** Friendbot + USDC trustline + faucet, so a brand-new wallet can trade right away. */
+  /** Friendbot + USDC trustline + a DEX swap, so a brand-new wallet can trade right away. */
   async function onboard(w: ActiveWallet) {
     if (!deployment) throw new Error("Still loading network config, try again");
     const s = await accountState(w.publicKey, deployment);
@@ -41,7 +42,8 @@ export default function Welcome() {
     setStep(1);
     if (!s.trusts) await trustUsdc(w, deployment);
     setStep(2);
-    if (Number(s.usdc) < 50) await api.faucet(w.publicKey).catch(() => undefined);
+    // Testnet XLM from Friendbot buys real Circle testnet USDC on the DEX. Skip quietly if there's no route.
+    if (Number(s.usdc) < 50) await swapXlmForUsdc(w, deployment, ONBOARD_SWAP_XLM).catch(() => undefined);
     setStep(3);
     setWallet(w);
     router.replace("/app/home");
@@ -117,12 +119,12 @@ export default function Welcome() {
             </button>
             {!existing && (
               <button className="link small muted" disabled={!!busy} onClick={() => run("local", () => createLocalWallet(name.trim()))}>
-                No passkey? Use a plain test wallet
+                No passkey? Use a browser wallet (key kept on this device)
               </button>
             )}
           </>
         )}
-        <div className="center small muted">No seed phrase. Works with any SEP-24 wallet. Testnet only.</div>
+        <div className="center small muted">No seed phrase. Runs on Stellar testnet with Circle USDC.</div>
       </div>
     </div>
   );
@@ -144,9 +146,9 @@ function Orbit() {
           <Icon name="anchor" size={38} color="var(--accent)" />
         </div>
       </div>
-      {chip("Bank transfer", "AM", { left: 10, top: 0 })}
-      {chip("Cash meetup", "LK", { right: 0, top: 110 })}
-      {chip("Mobile money", "RS", { left: 24, bottom: 6 })}
+      {chip("Bank transfer", "BT", { left: 10, top: 0 })}
+      {chip("Cash meetup", "CM", { right: 0, top: 110 })}
+      {chip("Mobile money", "MM", { left: 24, bottom: 6 })}
     </div>
   );
 }

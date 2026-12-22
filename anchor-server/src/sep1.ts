@@ -6,7 +6,7 @@ import { TESTNET } from "@openanchor/shared";
 export function stellarToml(): string {
   const d = config.deployment;
   const u = config.publicUrl;
-  return `# OpenAnchor: a bonded peer-to-peer ramp network. Testnet demo, no real funds.
+  return `# OpenAnchor: a bonded peer-to-peer ramp network on Stellar testnet.
 VERSION = "2.7.0"
 NETWORK_PASSPHRASE = "${TESTNET.passphrase}"
 SIGNING_KEY = "${config.sep10.publicKey()}"
@@ -29,10 +29,10 @@ status = "test"
 is_asset_anchored = true
 anchor_asset_type = "fiat"
 anchor_asset = "USD"
-desc = "Cash in and out via bonded agents. Test USDC issued for the OpenAnchor testnet demo."
+desc = "USDC by Circle (testnet). Cash in and out via bonded agents."
 
 [[PRINCIPALS]]
-name = "OpenAnchor testnet operator"
+name = "OpenAnchor operator"
 
 # Soroban contracts holding every bond and every trade
 # registry = "${d.contracts.registry}"

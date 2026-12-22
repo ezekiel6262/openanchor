@@ -177,7 +177,7 @@ function activate(w: StoredWallet, kp?: Keypair): ActiveWallet {
   return { ...w, signer };
 }
 
-// ----- onboarding: fund with Friendbot, trust USDC, get test USDC -----
+// ----- onboarding: fund with Friendbot, trust USDC, swap XLM for USDC on the DEX -----
 
 const horizon = new Horizon.Server(TESTNET.horizonUrl);
 
@@ -205,4 +205,41 @@ export async function trustUsdc(w: ActiveWallet, d: Deployment) {
     .build();
   const { signedTxXdr } = await w.signer.signTransaction!(tx.toXDR(), { networkPassphrase: TESTNET.passphrase, address: w.publicKey });
   await horizon.submitTransaction(TransactionBuilder.fromXDR(signedTxXdr, TESTNET.passphrase));
+}
+
+/** How much USDC `xlm` buys right now on the Stellar DEX (best path), or null if there's no route. */
+export async function swapQuote(xlm: string, d: Deployment): Promise<string | null> {
+  const usdc = new Asset(d.asset.code, d.asset.issuer);
+  const r = await horizon.strictSendPaths(Asset.native(), xlm, [usdc]).call();
+  const best = r.records.sort((a, b) => Number(b.destination_amount) - Number(a.destination_amount))[0];
+  return best ? best.destination_amount : null;
+}
+
+/**
+ * Swap testnet XLM for USDC with a path payment to yourself on the Stellar DEX.
+ * Accepts at most 2% less than the quote. Returns the tx hash and USDC received.
+ */
+export async function swapXlmForUsdc(w: ActiveWallet, d: Deployment, xlm: string): Promise<{ hash: string; usdc: string }> {
+  const usdc = new Asset(d.asset.code, d.asset.issuer);
+  const paths = await horizon.strictSendPaths(Asset.native(), xlm, [usdc]).call();
+  const best = paths.records.sort((a, b) => Number(b.destination_amount) - Number(a.destination_amount))[0];
+  if (!best) throw new Error("No XLM to USDC route on the DEX right now");
+  const destMin = (Number(best.destination_amount) * 0.98).toFixed(7);
+  const acc = await horizon.loadAccount(w.publicKey);
+  const tx = new TransactionBuilder(acc, { fee: "10000", networkPassphrase: TESTNET.passphrase })
+    .addOperation(
+      Operation.pathPaymentStrictSend({
+        sendAsset: Asset.native(),
+        sendAmount: xlm,
+        destination: w.publicKey,
+        destAsset: usdc,
+        destMin,
+        path: best.path.map((p) => (p.asset_type === "native" ? Asset.native() : new Asset(p.asset_code!, p.asset_issuer!))),
+      }),
+    )
+    .setTimeout(120)
+    .build();
+  const { signedTxXdr } = await w.signer.signTransaction!(tx.toXDR(), { networkPassphrase: TESTNET.passphrase, address: w.publicKey });
+  const res = await horizon.submitTransaction(TransactionBuilder.fromXDR(signedTxXdr, TESTNET.passphrase));
+  return { hash: res.hash, usdc: best.destination_amount };
 }

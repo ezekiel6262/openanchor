@@ -16,7 +16,7 @@ async function serve(req: NextRequest, ctx: { params: Promise<{ path: string[] }
   const { path } = await ctx.params;
   const { backgroundTick, handle } = await anchor();
   const res = await handle(req, "/" + path.map(encodeURIComponent).join("/"));
-  // Bots, SEP-24 payment watching and payouts run after the response.
+  // Indexing, SEP-24 payment watching and keeper refunds run after the response.
   after(() => backgroundTick().catch((e) => console.warn("background:", (e as Error).message)));
   return res;
 }

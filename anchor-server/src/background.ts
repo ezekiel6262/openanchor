@@ -1,6 +1,6 @@
 /**
- * Fire-and-forget work started by a request (e.g. a bot agent locking USDC
- * after a deposit is submitted). A long-running server just lets it run.
+ * Fire-and-forget work started by a request (e.g. a keeper refund after a
+ * deadline). A long-running server just lets it run.
  * On serverless the runtime awaits `drain()` after the response, so the
  * instance isn't frozen halfway through a transaction.
  */

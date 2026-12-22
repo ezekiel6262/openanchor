@@ -65,8 +65,8 @@ export default function Landing() {
           <div className="w">
             <div className="row" style={{ justifyContent: "space-between" }}>
               <div className="row" style={{ gap: 10 }}>
-                <div className="avatar">AM</div>
-                <div style={{ display: "flex", flexDirection: "column" }}><b style={{ fontSize: 15 }}>Amara M.</b><span style={{ fontSize: 12, color: "#6b6b6b" }}>Bond 2,500 USDC · 4.9</span></div>
+                <div className="avatar">AG</div>
+                <div style={{ display: "flex", flexDirection: "column" }}><b style={{ fontSize: 15 }}>Your agent</b><span style={{ fontSize: 12, color: "#6b6b6b" }}>Bond covers this trade</span></div>
               </div>
               <span className="badge" style={{ fontSize: 12, fontWeight: 700 }}>Best rate</span>
             </div>
@@ -147,7 +147,7 @@ export default function Landing() {
       <section id="developers" className="wrap pad" style={{ display: "flex", flexWrap: "wrap", gap: 40, alignItems: "center" }}>
         <div className="col" style={{ flex: "1 1 380px", minWidth: 0, gap: 16 }}>
           <span className="eyebrow">Developers</span>
-          <h2>One domain. Thousands of agents behind it.</h2>
+          <h2>One domain. Every agent behind it.</h2>
           <p style={{ margin: 0, fontSize: 16, lineHeight: 1.6, color: "#4a4a4a" }}>To any Stellar wallet, OpenAnchor looks like a single anchor. Add the home domain and your users can reach every bonded agent, with no new integration.</p>
           {cfg && (
             <div className="contracts">
@@ -182,7 +182,7 @@ export default function Landing() {
 
       <footer>
         <div className="wrap">
-          <div>OpenAnchor · built for Stellar Hacks: Full Orbit. Testnet demo, no real funds.</div>
+          <div>OpenAnchor · built for Stellar Hacks: Full Orbit. Live on Stellar testnet with Circle USDC.</div>
           <div className="row" style={{ gap: 20 }}><a href="#how">How it works</a><a href="#protection">Protection</a><a href="/app/arbiter">Arbiter</a></div>
         </div>
       </footer>

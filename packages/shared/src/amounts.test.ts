@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { toUnits, fromUnits, formatUsdc } from "./amounts.ts";
-import { quote } from "./fx.ts";
+import { quote, setRates } from "./fx.ts";
 import { methodsFromFlags, explainError } from "./types.ts";
 
 test("amount round trip", () => {
@@ -13,7 +13,12 @@ test("amount round trip", () => {
   assert.throws(() => toUnits("-1"));
 });
 
+test("quotes refuse to price without a live rate", () => {
+  assert.throws(() => quote("cash_out", "200", "NGN", 50), /No live NGN rate/);
+});
+
 test("cash out quote takes the fee from the USDC", () => {
+  setRates({ NGN: 1550, KES: 129 });
   const q = quote("cash_out", "200", "NGN", 50);
   assert.equal(q.fee, "1");
   assert.equal(q.local, (199 * 1550).toFixed(2));

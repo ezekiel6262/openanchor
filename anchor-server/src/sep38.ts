@@ -1,6 +1,6 @@
 /**
  * SEP-38 quotes. Prices come from the live agent network: the best online
- * agent's spread around a reference rate (fixed demo rates on testnet).
+ * agent's spread around the live mid-market rate (see fx.ts).
  */
 import { randomUUID } from "node:crypto";
 import { Router } from "express";

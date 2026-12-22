@@ -31,7 +31,7 @@ export async function refreshAgent(address: string): Promise<AgentView> {
     registry.max_trade({ agent: address }).then((t: { result: bigint }) => t.result),
   ]);
   const view = toAgentView(address, a, BigInt(max));
-  view.profile = config.profiles[address] ?? { initials: initials(view.name) };
+  view.profile = { initials: initials(view.name) };
   const ratings = db.ratings[address];
   if (ratings?.length) {
     (view.profile as { rating?: number }).rating = ratings.reduce((s, r) => s + r.stars, 0) / ratings.length;

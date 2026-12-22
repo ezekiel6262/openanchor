@@ -125,7 +125,7 @@ export function sep10Router() {
   return r;
 }
 
-/** For tests and the local demo: do the whole SEP-10 dance with a keypair. */
+/** For tests and scripts: do the whole SEP-10 dance with a keypair. */
 export async function sep10Login(baseUrl: string, kp: Keypair): Promise<string> {
   const c = await fetch(`${baseUrl}/auth?account=${kp.publicKey()}`).then((r) => r.json());
   const { TransactionBuilder } = await import("@stellar/stellar-sdk");

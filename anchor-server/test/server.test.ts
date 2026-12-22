@@ -1,6 +1,6 @@
 /**
  * Anchor server tests: SEP-1, SEP-10, SEP-24, SEP-38 and agent matching,
- * run against the Express app in-process. No indexer, bot or chain writes:
+ * run against the Express app in-process. No indexer, keeper or chain writes:
  * agents are injected into the in-memory index. SEP-10 looks the (new,
  * unfunded) account up on testnet Horizon, so that one test needs network.
  */
@@ -16,7 +16,9 @@ process.env.DATA_DIR = mkdtempSync(join(tmpdir(), "oa-test-"));
 process.env.PUBLIC_URL = "http://localhost:0";
 
 const { Keypair, TransactionBuilder, WebAuth } = await import("@stellar/stellar-sdk");
-const { TESTNET } = await import("@openanchor/shared");
+const { TESTNET, setRates } = await import("@openanchor/shared");
+// Fixed rates so quotes are deterministic (the server loads live ones in production).
+setRates({ NGN: 1550, KES: 129, GHS: 15.4, ZAR: 18.2, PHP: 58.5, INR: 85.2, MXN: 19.6, BRL: 5.9 });
 type AgentView = import("@openanchor/shared").AgentView;
 const { createApp } = await import("../src/server.ts");
 const { agents } = await import("../src/indexer.ts");
@@ -51,8 +53,8 @@ function agent(over: Partial<AgentView>): AgentView {
   };
 }
 
-const cheap = agent({ name: "Cheap", rateBps: 40, maxTrade: "100", profile: { initials: "CH", city: "Lagos", distanceKm: 1, avgPayMins: 9, reviews: [], bio: "", bot: "manual" } });
-const big = agent({ name: "Big", rateBps: 90, bond: "8000", tier: "Verified", maxTrade: "8000", methods: ["bank", "cash"], profile: { initials: "BG", city: "Lagos", distanceKm: 2, avgPayMins: 3, reviews: [], bio: "", bot: "manual" } });
+const cheap = agent({ name: "Cheap", rateBps: 40, maxTrade: "100", profile: { initials: "CH", city: "Lagos", distanceKm: 1, avgPayMins: 9, reviews: [], bio: "" } });
+const big = agent({ name: "Big", rateBps: 90, bond: "8000", tier: "Verified", maxTrade: "8000", methods: ["bank", "cash"], profile: { initials: "BG", city: "Lagos", distanceKm: 2, avgPayMins: 3, reviews: [], bio: "" } });
 const offline = agent({ name: "Offline", rateBps: 10, online: false });
 const ghana = agent({ name: "Accra", country: "GH", rateBps: 20, methods: ["mobile_money"] });
 

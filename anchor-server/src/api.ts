@@ -6,7 +6,6 @@
  */
 import { randomInt } from "node:crypto";
 import { Router } from "express";
-import { Asset, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import {
   submitSignedRelease,
   sha256,
@@ -15,12 +14,13 @@ import {
   type TradeView,
 } from "@openanchor/shared";
 import { config } from "./config.ts";
-import { rpcServer, send, submitAs } from "./chain.ts";
+import { send, submitAs } from "./chain.ts";
 import { agents, disputes, lastSync, refreshAgent, refreshTrade, trades } from "./indexer.ts";
 import { match, type Sort } from "./matching.ts";
 import { db, files, recordTradeTx, save, tradeMeta, type Evidence } from "./store.ts";
 import { startCashIn } from "./sep24.ts";
 import { backgroundTick } from "./runtime.ts";
+import { currentRates, ensureRates } from "./fx.ts";
 
 const HANDSHAKE_TTL_MS = 5 * 60 * 1000;
 const isG = (s: unknown): s is string => typeof s === "string" && /^G[A-Z2-7]{55}$/.test(s);
@@ -109,7 +109,7 @@ export function apiRouter() {
     res.json({ agent: a });
   });
 
-  /** SEP-24 cash-in requests waiting for this agent to lock USDC (non-bot agents). */
+  /** SEP-24 cash-in requests waiting for this agent to lock USDC. */
   r.get("/agents/:address/requests", (req, res) => {
     const addr = String(req.params.address);
     const pending = Object.values(db.sep24).filter(
@@ -282,7 +282,7 @@ export function apiRouter() {
 
   r.post("/arbiter/rule", async (req, res) => {
     const { tradeId, userWins, token } = req.body ?? {};
-    if (token !== config.arbiterToken) return res.status(403).json({ error: "arbiter token required" });
+    if (!config.arbiterToken || token !== config.arbiterToken) return res.status(403).json({ error: "arbiter token required" });
     try {
       const out = await submitAs(config.arbiter, async (c) =>
         send(await c.disputes.rule({ trade_id: BigInt(tradeId), user_wins: Boolean(userWins) })),
@@ -318,46 +318,11 @@ export function apiRouter() {
     res.json({ ok: true, at: new Date().toISOString() });
   });
 
-  // ----- testnet faucet -----
+  // ----- live FX rates (for the app's quotes) -----
 
-  /** Sends test USDC to a new wallet. The account must already trust USDC. */
-  r.post("/faucet", async (req, res) => {
-    const address = req.body?.address;
-    if (!isG(address)) return res.status(400).json({ error: "address required" });
-    const last = db.faucet[address] ?? 0;
-    if (Date.now() - last < 60 * 60 * 1000) return res.status(429).json({ error: "faucet used recently for this address" });
-    db.faucet[address] = Date.now();
-    save();
-    try {
-      const hash = await submitAs(config.anchor, async () => {
-        const acc = await rpcServer.getAccount(config.anchor.publicKey());
-        const tx = new TransactionBuilder(acc, { fee: "1000", networkPassphrase: TESTNET.passphrase })
-          .addOperation(
-            Operation.payment({
-              destination: address,
-              asset: new Asset(config.deployment.asset.code, config.deployment.asset.issuer),
-              amount: config.faucetAmount,
-            }),
-          )
-          .setTimeout(60)
-          .build();
-        tx.sign(config.anchor);
-        const sent = await rpcServer.sendTransaction(tx);
-        if (sent.status === "ERROR") throw new Error("payment failed (does the account trust USDC?)");
-        for (let i = 0; i < 30; i++) {
-          const got = await rpcServer.getTransaction(sent.hash);
-          if (got.status === "SUCCESS") return sent.hash;
-          if (got.status === "FAILED") throw new Error("payment failed");
-          await new Promise((r) => setTimeout(r, 1000));
-        }
-        return sent.hash;
-      });
-      res.json({ hash, amount: config.faucetAmount });
-    } catch (e) {
-      delete db.faucet[address];
-      save();
-      res.status(400).json({ error: (e as Error).message });
-    }
+  r.get("/rates", async (_req, res) => {
+    await ensureRates();
+    res.json(currentRates());
   });
 
   return r;

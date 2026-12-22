@@ -3,8 +3,9 @@
  *
  *   npm run build:contracts && npm run deploy
  *
- * 1. Creates and funds the admin, arbiter, issuer and anchor accounts.
- * 2. Issues test USDC and deploys its Stellar Asset Contract.
+ * 1. Creates and funds the admin, arbiter and anchor accounts.
+ * 2. Uses Circle's USDC on testnet (issuer GBBD47IF…LFLA5) and its Stellar
+ *    Asset Contract, and opens the anchor's USDC trustline.
  * 3. Uploads and instantiates the registry, escrow and disputes contracts.
  * 4. Wires them together and writes deployments/testnet.json.
  */
@@ -25,39 +26,41 @@ import {
   writeJson,
 } from "./lib/env.ts";
 
+/** Circle's USDC on Stellar testnet (https://developers.circle.com/stablecoins/usdc-contract-addresses). */
+export const CIRCLE_USDC_TESTNET_ISSUER = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
+
 const LIMITS = { basic: "500", verified: "10000", unbondingSecs: 7 * 24 * 3600, evidenceSecs: 24 * 3600 };
 
 async function main() {
   const txs: Record<string, string> = {};
   const admin = key("admin");
   const arbiter = key("arbiter");
-  const issuer = key("issuer");
   const anchor = key("anchor");
   key("sep10"); // SEP-10 signing key (never needs funding)
   key("jwt"); // random secret for SEP-10 JWTs in local dev
+  key("arbiter_token"); // random secret that unlocks the arbiter console
 
   heading("Accounts (Friendbot)");
-  for (const [name, kp] of Object.entries({ admin, arbiter, issuer, anchor })) {
+  for (const [name, kp] of Object.entries({ admin, arbiter, anchor })) {
     await fund(kp);
     step(`${name.padEnd(8)} ${kp.publicKey()}`);
   }
 
-  heading("Test USDC");
-  const usdc = new Asset("USDC", issuer.publicKey());
+  heading("USDC (Circle, testnet)");
+  const usdc = new Asset("USDC", CIRCLE_USDC_TESTNET_ISSUER);
   const sacId = usdc.contractId(TESTNET.passphrase);
   try {
     const r = await soroban(admin, Operation.createStellarAssetContract({ asset: usdc }));
     txs.deploy_usdc_sac = r.hash;
     step("USDC Stellar Asset Contract", r.hash);
-  } catch (e) {
-    step(`USDC Stellar Asset Contract already deployed (${(e as Error).message.slice(0, 40)})`);
+  } catch {
+    step(`USDC Stellar Asset Contract ${sacId} (already deployed)`);
   }
   const tl = await ensureTrustline(anchor, usdc);
-  if (tl) step("anchor trustline", tl);
-  txs.mint_anchor = await classic(issuer, [
-    Operation.payment({ destination: anchor.publicKey(), asset: usdc, amount: "100000" }),
-  ]);
-  step("mint 100,000 USDC to anchor (faucet float)", txs.mint_anchor);
+  if (tl) {
+    txs.anchor_trustline = tl;
+    step("anchor USDC trustline", tl);
+  }
 
   heading("Contracts");
   const ids: Record<string, string> = {};
@@ -117,7 +120,7 @@ async function main() {
   const deployment: Deployment = {
     network: "testnet",
     deployedAt: new Date().toISOString(),
-    asset: { code: "USDC", issuer: issuer.publicKey(), contractId: sacId, decimals: 7 },
+    asset: { code: "USDC", issuer: CIRCLE_USDC_TESTNET_ISSUER, contractId: sacId, decimals: 7 },
     contracts: { registry: ids.registry, escrow: ids.escrow, disputes: ids.disputes },
     accounts: { admin: admin.publicKey(), arbiter: arbiter.publicKey(), anchor: anchor.publicKey() },
     limits: LIMITS,

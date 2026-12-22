@@ -9,13 +9,14 @@ import cors from "cors";
 import express from "express";
 import { config, ROOT } from "./config.ts";
 import { apiRouter } from "./api.ts";
-import { startBot } from "./bot.ts";
+import { startKeeper } from "./keeper.ts";
 import { startIndexer } from "./indexer.ts";
 import { sep1Router } from "./sep1.ts";
 import { sep10Router } from "./sep10.ts";
 import { sep24Router, startSep24Workers } from "./sep24.ts";
 import { sep38Router } from "./sep38.ts";
 import { syncStore } from "./store.ts";
+import { ensureRates } from "./fx.ts";
 
 export function createApp() {
   const app = express();
@@ -37,6 +38,8 @@ export function createApp() {
 
 async function main() {
   await syncStore();
+  await ensureRates();
+  setInterval(() => ensureRates().catch(() => undefined), 5 * 60 * 1000);
   const app = createApp();
 
   if (config.serveApp) {
@@ -49,7 +52,7 @@ async function main() {
   }
 
   startIndexer();
-  startBot();
+  startKeeper();
   startSep24Workers();
 
   app.listen(config.port, () => {

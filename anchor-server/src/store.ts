@@ -66,6 +66,16 @@ export interface Quote {
   account: string;
 }
 
+export interface FxRates {
+  /** Local currency per 1 USD. */
+  rates: Record<string, number>;
+  /** When the feed published these rates (ISO). */
+  asOf: string;
+  /** When we fetched them (ms). */
+  fetchedAt: number;
+  source: string;
+}
+
 export interface Evidence {
   hash: string;
   tradeId: number;
@@ -86,12 +96,12 @@ interface Data {
   /** Per-trade off-chain details (local amount, currency, payout details). */
   tradeMeta: Record<string, { currency?: string; localAmount?: string; fee?: string; payoutDetails?: string; sep24Id?: string; txs?: Record<string, string> }>;
   ratings: Record<string, { tradeId: number; stars: number; by: string }[]>;
-  /** Last faucet drip per address (ms), to rate-limit across instances. */
-  faucet: Record<string, number>;
+  /** Latest live FX rates ("latest"), shared by all instances. */
+  fx: Record<string, FxRates>;
   horizonCursor?: string;
 }
 
-const empty = (): Data => ({ sep24: {}, handshakes: {}, quotes: {}, evidence: {}, tradeMeta: {}, ratings: {}, faucet: {} });
+const empty = (): Data => ({ sep24: {}, handshakes: {}, quotes: {}, evidence: {}, tradeMeta: {}, ratings: {}, fx: {} });
 const COLLECTIONS = Object.keys(empty()) as (keyof Omit<Data, "horizonCursor">)[];
 
 // ----- backends -----

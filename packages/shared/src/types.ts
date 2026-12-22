@@ -50,7 +50,7 @@ export interface AgentView {
   volume: string;
   slashedTotal: string;
   registeredAt: number;
-  /** Off-chain profile from the anchor server (seeded or agent-edited). */
+  /** Off-chain profile from the anchor server. */
   profile?: AgentProfile;
 }
 
@@ -61,8 +61,6 @@ export interface AgentProfile {
   avgPayMins?: number;
   reviews?: string[];
   bio?: string;
-  /** Demo-only behaviour for seeded agents run by the anchor server's agent bot. */
-  bot?: "honest" | "never_pays" | "manual";
 }
 
 export interface TradeView {

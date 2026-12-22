@@ -7,6 +7,7 @@
  */
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import { RatesGate } from "@/components/Rates";
 import { DISPUTE_REASONS, METHOD_LABEL, quote, REFERENCE_RATES, type AgentView, type MethodKey } from "@openanchor/shared";
 import { AgentCard } from "@/components/AgentCard";
 import { Icon } from "@/components/Icon";
@@ -203,5 +204,5 @@ function Status({ id, t, raw, trade }: { id: string; t: string; raw: Record<stri
 }
 
 export default function Ramp() {
-  return <Suspense><RampInner /></Suspense>;
+  return <Suspense><RatesGate><RampInner /></RatesGate></Suspense>;
 }

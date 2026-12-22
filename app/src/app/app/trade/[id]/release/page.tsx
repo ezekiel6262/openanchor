@@ -97,9 +97,9 @@ export default function Release() {
         <ErrorBox error={error} />
         <div className="spacer" />
         <button className="btn" disabled={!code || !!expired || scanning} onClick={agentScan}>
-          <Busy busy={scanning}>Agent scanned · continue</Busy>
+          <Busy busy={scanning}>Release now</Busy>
         </button>
-        <div className="tiny center" style={{ color: "var(--ink-2)" }}>Seeded demo agents have no phone to scan with, so this button submits the code for them, exactly as their scanner would.</div>
+        <div className="tiny center" style={{ color: "var(--ink-2)" }}>The agent can scan this code, or you can release now yourself. Either way it only moves once you&apos;ve signed.</div>
         <Link href={`/app/trade/${id}/dispute`} className="link u">I didn&apos;t get the full amount</Link>
       </div>
     </div>

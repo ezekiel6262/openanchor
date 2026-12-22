@@ -12,7 +12,7 @@
  */
 import { Asset, Keypair, Memo, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import { explorerTx, TESTNET } from "@openanchor/shared";
-import { ensureTrustline, fund, heading, horizon, sleep } from "./lib/env.ts";
+import { ensureTrustline, fund, heading, horizon, sleep, swapXlmForUsdc } from "./lib/env.ts";
 
 const BASE = (process.argv[2] ?? "http://localhost:3000").replace(/\/$/, "");
 const AMOUNT = process.argv[3] ?? "50";
@@ -20,6 +20,13 @@ const AMOUNT = process.argv[3] ?? "50";
 const HOSTED = process.argv.includes("--hosted");
 /** --deposit: test a cash-in (SEP-24 deposit) instead of a cash-out. */
 const DEPOSIT = process.argv.includes("--deposit");
+/** --agent G...: trade with this agent instead of the best match. */
+const AGENT = process.argv[process.argv.indexOf("--agent") + 1]?.startsWith("G") ? process.argv[process.argv.indexOf("--agent") + 1] : undefined;
+const pickAgent = (list: { address: string; name: string; bond: string }[]) => {
+  const a = AGENT ? list.find((x) => x.address === AGENT) : list[0];
+  if (!a) throw new Error(AGENT ? `Agent ${AGENT} can't take this trade` : "No bonded agent can take this trade right now");
+  return a;
+};
 
 async function json(url: string, init?: RequestInit) {
   const r = await fetch(url, init);
@@ -47,8 +54,8 @@ async function main() {
   const user = Keypair.random();
   await fund(user);
   await ensureTrustline(user, usdc);
-  const f = await json(`${BASE}/api/faucet`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ address: user.publicKey() }) });
-  console.log(`  ✓ new wallet ${user.publicKey()} funded with ${f.amount} test USDC`);
+  const swap = await swapXlmForUsdc(user, usdc, "500");
+  console.log(`  ✓ new wallet ${user.publicKey()} swapped 500 XLM for ${Number(swap.usdc).toFixed(2)} USDC on the DEX   ${explorerTx(swap.hash)}`);
 
   // SEP-10
   const ch = await json(`${toml.WEB_AUTH_ENDPOINT}?account=${user.publicKey()}`);
@@ -78,17 +85,18 @@ async function main() {
   } else {
   // What the user does on the hosted page: pick NGN, bank, the best agent.
   const { agents } = await json(`${BASE}/sep24/interactive/${start.id}/agents?t=${t}&amount=${AMOUNT}&currency=NGN&method=bank`);
-  const agent = agents.find((a: { profile?: { bot?: string } }) => a.profile?.bot === "honest");
+  const agent = pickAgent(agents);
   await json(`${BASE}/sep24/interactive/${start.id}/submit?t=${t}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ amount: AMOUNT, currency: "NGN", method: "bank", agent: agent.address, payoutDetails: "GTBank 0123456789" }),
+    body: JSON.stringify({ amount: AMOUNT, currency: "NGN", method: "bank", agent: agent.address, payoutDetails: process.env.PAYOUT_DETAILS ?? "Bank account on file" }),
   });
   console.log(`  ✓ hosted page: ${AMOUNT} USDC -> NGN by bank with ${agent.name} (bond ${agent.bond})`);
+  console.log(`  → ${agent.name} now accepts and pays from agent mode`);
   }
 
   const poll = async (want: string[], label: string) => {
-    for (let i = 0; i < (HOSTED ? 600 : 120); i++) {
+    for (let i = 0; i < 900; i++) {
       const { transaction } = await json(`${toml.TRANSFER_SERVER_SEP0024}/transaction?id=${start.id}`, { headers: auth });
       if (want.includes(transaction.status)) return transaction;
       if (transaction.status === "error") throw new Error(transaction.message);
@@ -118,7 +126,7 @@ async function main() {
   console.log(`    amount_in ${done.amount_in} USDC, amount_out ${done.amount_out} ${String(done.amount_out_asset).replace("iso4217:", "")}, fee ${done.amount_fee} USDC, ${done.external_transaction_id}`);
 }
 
-/** SEP-24 deposit: cash handed to a bot agent, USDC released from escrow to the wallet. */
+/** SEP-24 deposit: cash handed to the agent, who locks USDC in escrow and releases it to the wallet. */
 async function deposit(sep24: string, auth: Record<string, string>, user: Keypair) {
   const start = await json(`${sep24}/transactions/deposit/interactive`, {
     method: "POST",
@@ -128,15 +136,16 @@ async function deposit(sep24: string, auth: Record<string, string>, user: Keypai
   console.log(`  ✓ interactive URL: ${start.url}`);
   const t = new URL(start.url).searchParams.get("t")!;
   const { agents } = await json(`${BASE}/sep24/interactive/${start.id}/agents?t=${t}&amount=${AMOUNT}&currency=NGN&method=cash`);
-  const agent = agents.find((a: { profile?: { bot?: string } }) => a.profile?.bot === "honest");
+  const agent = pickAgent(agents);
   await json(`${BASE}/sep24/interactive/${start.id}/submit?t=${t}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ amount: AMOUNT, currency: "NGN", method: "cash", agent: agent.address }),
   });
   console.log(`  ✓ hosted page: ${AMOUNT} USDC <- NGN cash with ${agent.name} (bond ${agent.bond})`);
+  console.log(`  → ${agent.name} now locks the USDC in escrow from agent mode`);
   const poll = async (want: string[], label: string) => {
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < 900; i++) {
       const { transaction } = await json(`${sep24}/transaction?id=${start.id}`, { headers: auth });
       if (want.includes(transaction.status)) return transaction;
       if (transaction.status === "error") throw new Error(transaction.message);
@@ -147,7 +156,7 @@ async function deposit(sep24: string, auth: Record<string, string>, user: Keypai
   const locked = await poll(["pending_user_transfer_start"], "escrow");
   console.log(`  ✓ ${locked.status}: ${locked.message}`);
   await json(`${BASE}/sep24/interactive/${start.id}/paid?t=${t}`, { method: "POST" });
-  console.log("  ✓ user says the cash was handed over");
+  console.log(`  ✓ user says the cash was handed over; ${agent.name} counts it and releases from agent mode`);
   const done = await poll(["completed"], "completed");
   console.log(`  ✓ ${done.status}: ${done.message}   ${done.stellar_transaction_id ? explorerTx(done.stellar_transaction_id) : ""}`);
 }

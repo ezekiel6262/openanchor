@@ -55,7 +55,7 @@ export const api = {
   disputes: () => call<{ disputes: (DisputeView & { trade?: TradeJson; files: { hash: string; text?: string; fileName?: string; fileDataUrl?: string; party: string }[] })[] }>("/api/disputes"),
   rule: (tradeId: number, userWins: boolean, token: string) => call<{ hash: string; slashed: string }>("/api/arbiter/rule", { json: { tradeId, userWins, token } }),
   rate: (tradeId: number, stars: number, by: string) => call("/api/ratings", { json: { tradeId, stars, by } }),
-  faucet: (address: string) => call<{ hash: string; amount: string }>("/api/faucet", { json: { address } }),
+  rates: () => call<{ rates: Record<string, number>; asOf?: string; source?: string }>("/api/rates"),
   cashIn: (b: { account: string; amount: string; currency: string; method: string; agent: string }) =>
     call<{ id: string; t: string }>("/api/cash-in", { json: b }),
   ramp: (id: string, t: string) => call<{ transaction: Record<string, unknown>; raw: Record<string, string>; trade?: TradeView }>(`/sep24/interactive/${id}?t=${t}`),

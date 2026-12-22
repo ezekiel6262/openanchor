@@ -6,9 +6,9 @@ import { api } from "@/lib/api";
 import { short, usdc } from "@/lib/format";
 
 /**
- * Testnet arbiter console. On testnet a single arbiter key rules disputes;
- * the hosted demo keeps it server-side behind a token (shown in the README)
- * so judges can play the arbiter. Roadmap: bonded community arbiters.
+ * Arbiter console. One arbiter key rules disputes; the server signs the
+ * ruling for whoever holds the arbiter token. Roadmap: bonded community
+ * arbiters.
  */
 export default function Arbiter() {
   const { data } = usePoll(() => api.disputes(), 5000, []);

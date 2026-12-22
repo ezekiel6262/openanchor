@@ -102,7 +102,7 @@ export default function AgentMode() {
           <div className="big-num" style={{ fontSize: 40 }}>{usdc(a.bond)} USDC</div>
           <div className="row between small b"><span>In open trades {usdc(a.locked, 0)}</span><span>Free capacity {usdc(a.freeCapacity, 0)}</span></div>
           <div className="progress"><i style={{ width: `${pct}%` }} /></div>
-          <div className="small" style={{ color: "var(--ink-2)" }}>{a.tier} tier · max {usdc(a.maxTrade, 0)} USDC per trade{a.tier === "Basic" ? " (Verified agents get up to 10,000 after a SEP-12 KYC check)" : ""}</div>
+          <div className="small" style={{ color: "var(--ink-2)" }}>{a.tier} tier · max {usdc(a.maxTrade, 0)} USDC per trade{a.tier === "Basic" ? " (the operator can raise verified agents to 10,000)" : ""}</div>
           <div className="grid2">
             <button className="btn small" style={{ width: "100%" }} onClick={() => setPanel(panel === "topup" ? null : "topup")}>Top up bond</button>
             <button className="btn small accent" style={{ width: "100%", border: "1.5px solid var(--ink)" }} onClick={() => setPanel(panel === "rates" ? null : "rates")}>Set rates</button>
@@ -278,7 +278,7 @@ function Register({ onDone }: { onDone: (a: AgentView) => void }) {
           <span className="small" style={{ color: "var(--ink-2)", lineHeight: 1.5 }}>Your bond sets how much you can trade at once. If you cheat, it pays the user back. Your record lives on-chain and follows you.</span>
         </div>
         <label className="small b">Display name</label>
-        <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Chidi O." style={{ color: "var(--ink)" }} />
+        <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name or shop name" style={{ color: "var(--ink)" }} />
         <label className="small b">Local currency</label>
         <select className="input" value={currency} onChange={(e) => setCurrency(e.target.value)} style={{ color: "var(--ink)" }}>
           {Object.entries(REFERENCE_RATES).map(([c, v]) => <option key={c} value={c}>{c} · {v.name}</option>)}

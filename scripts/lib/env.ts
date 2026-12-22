@@ -1,5 +1,5 @@
 /**
- * Helpers shared by the deploy, seed and demo scripts: local key storage,
+ * Helpers shared by the scripts: local key storage,
  * Friendbot funding, classic Stellar operations and tx submission.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -104,6 +104,24 @@ export async function balance(account: string, asset: Asset): Promise<string> {
     (b) => "asset_code" in b && b.asset_code === asset.getCode() && b.asset_issuer === asset.getIssuer(),
   );
   return b ? b.balance : "0";
+}
+
+/** Buy USDC with testnet XLM on the Stellar DEX (path payment to yourself, 2% slippage). */
+export async function swapXlmForUsdc(kp: Keypair, usdc: Asset, xlm: string): Promise<{ hash: string; usdc: string }> {
+  const paths = await horizon.strictSendPaths(Asset.native(), xlm, [usdc]).call();
+  const best = paths.records.sort((a, b) => Number(b.destination_amount) - Number(a.destination_amount))[0];
+  if (!best) throw new Error("No XLM to USDC route on the testnet DEX");
+  const hash = await classic(kp, [
+    Operation.pathPaymentStrictSend({
+      sendAsset: Asset.native(),
+      sendAmount: xlm,
+      destination: kp.publicKey(),
+      destAsset: usdc,
+      destMin: (Number(best.destination_amount) * 0.98).toFixed(7),
+      path: best.path.map((p) => (p.asset_type === "native" ? Asset.native() : new Asset(p.asset_code!, p.asset_issuer!))),
+    }),
+  ]);
+  return { hash, usdc: best.destination_amount };
 }
 
 // ----- soroban -----
