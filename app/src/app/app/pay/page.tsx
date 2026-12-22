@@ -49,7 +49,8 @@ function PayInner() {
 
   const isUsdc = ok?.assetCode === "USDC";
   const asset = ok?.assetCode && ok.assetIssuer ? new Asset(ok.assetCode, ok.assetIssuer) : Asset.native();
-  const enough = !isUsdc || Number(balance?.usdc ?? 0) >= Number(ok?.amount ?? 0);
+  // Unknown until the balance loads: don't warn, but don't allow paying yet either.
+  const enough = !isUsdc || !balance || Number(balance.usdc) >= Number(ok?.amount ?? 0);
   const [merchant, ...rest] = (ok?.msg ?? "").split(": ");
 
   async function pay() {
@@ -130,7 +131,7 @@ function PayInner() {
         )}
         <ErrorBox error={error} />
         <div className="spacer" />
-        {ok && <button className="btn" disabled={!wallet || !ok.amount || !enough || busy || verified === null} onClick={pay}><Busy busy={busy}>Pay {ok.amount ? `${usdc(ok.amount, 4)} ${ok.assetCode ?? "XLM"}` : ""}</Busy></button>}
+        {ok && <button className="btn" disabled={!wallet || !balance || !ok.amount || !enough || busy || verified === null} onClick={pay}><Busy busy={busy}>Pay {ok.amount ? `${usdc(ok.amount, 4)} ${ok.assetCode ?? "XLM"}` : ""}</Busy></button>}
         <HandlerLink />
       </div>
     </div>

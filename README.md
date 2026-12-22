@@ -49,6 +49,8 @@ Built for **Stellar Hacks: Full Orbit**. Everything on the site is live: Circle'
 
 **Cash meetups and cash points:** an agent who pays out in cash publishes a **cash point**: the shop, kiosk or stall where users find them, with the area and opening hours. Only agents with a cash point are listed when a user picks "Cash meetup", and the cash point shows on the agent's card, its profile and the trade screen ("Meet at"). The agent saves it with a SEP-10 sign-in: the wallet signs a challenge transaction, which is never submitted and costs nothing. At the counter, the user counts the notes, then shows the release QR code; the agent scans it to collect the USDC. The USDC stays in escrow until the user has the cash in hand.
 
+**Point of sale (SEP-7):** any wallet can take payments, agent or not. On **Charge**, the merchant types a price in local money; the anchor prices it in USDC at the live rate (held 15 minutes) and returns a `web+stellar:pay` request with a unique memo, signed with the key `stellar.toml` publishes as `URI_REQUEST_SIGNING_KEY`. The merchant shows it as a QR code. The customer pays it from OpenAnchor (**Scan**, or **Pay** with a pasted link; the app checks the signature against the origin's `stellar.toml` first) or from any SEP-7 wallet. The USDC goes straight to the merchant: no escrow and nothing held by OpenAnchor. The anchor marks the charge paid when Horizon shows a USDC payment to the merchant with that memo, and the merchant's screen turns green. OpenAnchor can also register as the browser's `web+stellar:` handler. For bigger purchases where the customer wants protection, the escrow flow above works the same with goods instead of cash.
+
 **Cash in (local money → USDC):** the same flow in reverse. The agent locks their own USDC in escrow for the user, the user hands over the cash, and the agent signs the release. If the user never pays, the trade expires and the agent is not blamed.
 
 **Disputes:** the user, agent or funder can `open_dispute`, which freezes the escrow. Both sides `submit_evidence`; only hashes go on-chain, and the text and files stay on the server. The arbiter then calls `rule`:
@@ -127,6 +129,11 @@ Real trades on the live site, run on 22 Dec 2026. A registered agent ("OpenAncho
 | `release`: the user's passkey-signed code, scanned and relayed by the agent | [`f2c14110…`](https://stellar.expert/explorer/testnet/tx/f2c14110c047c5bdd56eacbd68ccdef600a03a0830bfea162e4dc7668d9048ad) |
 
 The same agent then took trade #19 and went quiet; the user won the dispute and 10 USDC was slashed from its bond ([ruling `7de7ad46…`](https://stellar.expert/explorer/testnet/tx/7de7ad4627d4be2b659d1860d475af8bd31930a263e2877bba17c40e7ef839e2)).
+
+**Point of sale**, two live charges:
+
+- From the app: "Mama Put Kitchen" charged NGN 3,500.00 for "Jollof rice and chicken" = 2.5233 USDC at 1,387.06 NGN/USDC; the customer paid from the Pay screen after it verified the request ([`96dcea04…`](https://stellar.expert/explorer/testnet/tx/96dcea04c769d3d8a0608352b0d9a2607d938e5c0fd74f0b6b43fc55e9b2cc9b)).
+- From an outside wallet (`npm run -w scripts pos -- https://openanchor.vercel.app`): NGN 2,000.00 = 1.4419009 USDC, signature checked against the live `stellar.toml`, paid with only the link ([`3ad20e28…`](https://stellar.expert/explorer/testnet/tx/3ad20e282a9082403f2bb79740ed808686f8852dbfab7724e34d52f4c6a5e23b)).
 
 **SEP-24 withdrawal from a separate wallet** (trade #9, 20 USDC):
 
