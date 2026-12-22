@@ -34,8 +34,8 @@ export default function Arbiter() {
   return (
     <div className="phone">
       <div className="screen">
-        <TopBar back="/app/home" title="Arbiter console" sub="Testnet arbiter key" />
-        <input className="input" placeholder="Arbiter token" value={token} onChange={(e) => setToken(e.target.value)} />
+        <TopBar back="/app/home" title="Arbiter console" sub="Rulings are signed by the arbiter key" />
+        <input className="input" type="password" autoComplete="off" placeholder="Arbiter token" value={token} onChange={(e) => setToken(e.target.value)} />
         <div className="note small">Rule: no proof of payment by the deadline means the user wins. A user win refunds the escrow and slashes the trade amount from the agent&apos;s bond to the user.</div>
         <ErrorBox error={error} />
         {last && <div className="note">Trade #{last.id} ruled · slashed {usdc(Number(last.slashed) / 1e7)} USDC · <TxLink hash={last.hash} /></div>}
