@@ -11,6 +11,7 @@ import {
   contract,
   Keypair,
   rpc,
+  SorobanDataBuilder,
   TransactionBuilder,
   xdr,
 } from "@stellar/stellar-sdk";
@@ -90,8 +91,42 @@ export interface Sent<T> {
 }
 
 /** Sign, submit and wait. Returns the tx hash and the decoded return value. */
+/**
+ * Headroom on top of the simulated resources. A simulation reflects the ledger
+ * a few seconds before the transaction lands; if a record grew in between (an
+ * agent's "I've sent the money" adds a payment hash to the trade), the exact
+ * budget fails on-chain with "resource limit exceeded". The unused part of the
+ * fee is cheap; a failed release is not.
+ */
+export function padResources<T>(tx: contract.AssembledTransaction<T>): void {
+  const data = tx.simulationData.transactionData as unknown as {
+    resources: { instructions: number; diskReadBytes: number; writeBytes: number };
+    resourceFee: bigint | number | string;
+  };
+  const r = data.resources;
+  const padded = new SorobanDataBuilder(data as never)
+    .setResources(
+      Math.min(Math.ceil(r.instructions * 1.25) + 200_000, 100_000_000),
+      r.diskReadBytes + Math.ceil(r.diskReadBytes / 4) + 1024,
+      r.writeBytes + Math.ceil(r.writeBytes / 4) + 1024,
+    )
+    .setResourceFee((BigInt(data.resourceFee) * 3n) / 2n + 50_000n)
+    .build();
+  (tx as unknown as { simulationTransactionData: unknown }).simulationTransactionData = padded;
+}
+
 export async function send<T = unknown>(tx: contract.AssembledTransaction<T>): Promise<Sent<T>> {
-  const sent = await tx.signAndSend();
+  padResources(tx);
+  let sent: contract.SentTransaction<T>;
+  try {
+    sent = await tx.signAndSend();
+  } catch (e) {
+    // The SDK can trip over a failed transaction's result ("reading 'type'");
+    // say what actually happened.
+    const msg = (e as Error).message ?? String(e);
+    if (e instanceof TypeError) throw new Error(`The network rejected the transaction (${msg}). Nothing moved; try again.`);
+    throw e;
+  }
   const hash =
     sent.sendTransactionResponse?.hash ??
     (sent.getTransactionResponse as { txHash?: string } | undefined)?.txHash ??
