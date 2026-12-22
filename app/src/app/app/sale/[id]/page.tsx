@@ -55,7 +55,7 @@ export default function Sale() {
               <div className="kv"><span className="k">Rate</span><span className="v">{c.rate.toLocaleString("en-US", { maximumFractionDigits: 2 })} {c.currency}/USDC</span></div>
               <div className="kv"><span className="k">Shop</span><span className="v mono">{short(c.merchant, 6)}</span></div>
               {c.payer && <div className="kv"><span className="k">Customer</span><span className="v mono">{short(c.payer, 6)}</span></div>}
-              <div className="kv"><span className="k">{c.status === "paid" ? "Paid" : "Created"}</span><span className="v">{when(c.paidAt ?? c.createdAt)}</span></div>
+              <div className="kv"><span className="k">{c.status === "paid" ? "Paid on" : "Created"}</span><span className="v">{when(c.paidAt ?? c.createdAt)}</span></div>
               <div className="kv"><span className="k">Payment memo</span><span className="v mono">{c.memo}</span></div>
               {c.paidTx && <div className="kv"><span className="k">On the ledger</span><span className="v"><TxLink hash={c.paidTx} /></span></div>}
               <div className="kv"><span className="k">Receipt no.</span><span className="v mono">{c.id}</span></div>

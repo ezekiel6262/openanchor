@@ -30,9 +30,9 @@ export default function Activity() {
       <div className="screen with-nav">
         <TopBar title="Activity" />
         {!data && <div className="center"><Spinner /></div>}
-        {data && (
+        {data && (data.mine.length > 0 || (!data.bought.length && !data.sold.length && !data.agent.length)) && (
           <div className="card" style={{ padding: "4px 16px" }}>
-            {data.mine.length === 0 && <div className="small muted" style={{ padding: "14px 0" }}>No trades yet.</div>}
+            {data.mine.length === 0 && <div className="small muted" style={{ padding: "14px 0" }}>Nothing here yet. Cash in, cash out or pay a shop to start.</div>}
             {data.mine.map((t) => <ActivityRow key={t.id} t={t} />)}
           </div>
         )}

@@ -114,8 +114,9 @@ function PayInner() {
             <div className="kv"><span className="k">Payment tx</span><span className="v"><TxLink hash={hash} /></span></div>
           </div>
           <div className="spacer" />
-          {ours && (receipt ? <Link className="btn accent" href={`/app/sale/${receipt}`}>View receipt</Link> : <span className="small center muted">Getting your receipt…</span>)}
-          <Link className="btn" href="/app/home">Done</Link>
+          {ours && !receipt && <span className="small center muted">Getting your receipt…</span>}
+          {receipt && <Link className="btn" href={`/app/sale/${receipt}`}>View receipt</Link>}
+          <Link className={receipt ? "small u center" : "btn"} href="/app/home">Done</Link>
         </div>
       </div>
     );
