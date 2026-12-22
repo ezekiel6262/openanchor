@@ -178,11 +178,11 @@ function TradeReq({ t, busy, act, chain }: {
     return (
       <div className="card col" style={{ gap: 10 }}>
         <Req bare tag="OUT" title={title} sub={sub} />
-        <input className="input" placeholder="Transfer reference (only its hash goes on-chain)" value={ref} onChange={(e) => setRef(e.target.value)} />
+        <input className="input" placeholder={t.method === "cash" ? "Cash receipt number (only its hash goes on-chain)" : "Transfer reference (only its hash goes on-chain)"} value={ref} onChange={(e) => setRef(e.target.value)} />
         <button className="btn small" style={{ width: "100%" }} disabled={!!busy || !ref.trim()} onClick={async () => {
           const c = await chain();
           act(k, async () => send(await c.escrow.mark_sent({ id: BigInt(t.id), receipt_hash: sha256(ref.trim()) })), t.id, "mark_sent");
-        }}><Busy busy={busy === k}>I&apos;ve sent the money</Busy></button>
+        }}><Busy busy={busy === k}>{t.method === "cash" ? <>I&apos;ve handed over the cash</> : <>I&apos;ve sent the money</>}</Busy></button>
       </div>
     );
   }

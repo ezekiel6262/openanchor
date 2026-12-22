@@ -113,7 +113,7 @@ function CashOutSteps({ t }: { t: TradeJson }) {
   return (
     <div className="card steps">
       <Step state="done" n={1} title="USDC locked in escrow" sub={`Confirmed on Stellar · ${new Date(t.openedAt * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`} />
-      <Step state={i >= 1 ? (i >= 2 ? "done" : "now") : st(1)} n={2} title={i >= 2 ? `${name} sent your money` : "Agent is sending your money"} sub={i >= 1 ? `${name} accepted · ${METHOD_LABEL[t.method].toLowerCase()}` : `Waiting for ${name} to accept`} />
+      <Step state={i >= 1 ? (i >= 2 ? "done" : "now") : st(1)} n={2} title={t.method === "cash" ? (i >= 2 ? `${name} handed over your cash` : i >= 1 ? `Meet ${name} for your cash` : "Agent is getting your cash ready") : i >= 2 ? `${name} sent your money` : "Agent is sending your money"} sub={i >= 1 ? `${name} accepted · ${METHOD_LABEL[t.method].toLowerCase()}` : `Waiting for ${name} to accept`} />
       <Step state={i === 2 ? "now" : i > 2 ? "done" : "todo"} n={3} title="You confirm and show your code" sub="Release only after you check it arrived" />
       <Step state={t.status === "released" ? "done" : "todo"} n={4} title="USDC released to agent" sub="Trade complete" />
     </div>
