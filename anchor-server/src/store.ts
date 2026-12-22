@@ -138,11 +138,14 @@ function blobBackend(): Backend {
   const PATH = `${config.blobPrefix}/store.json`;
   const sdk = import("@vercel/blob");
   const text = async (stream: ReadableStream | null) => (stream ? new Response(stream).text() : "");
+  // A read-write token if there is one; otherwise Vercel's OIDC token for the connected store.
+  const auth = () =>
+    config.blobToken ? { token: config.blobToken } : { oidcToken: blobAuth.oidcToken, storeId: config.blobStoreId };
   return {
     name: "blob",
     async read(etag) {
       const { get } = await sdk;
-      const r = await get(PATH, { access: "private", useCache: false, ifNoneMatch: etag });
+      const r = await get(PATH, { access: "private", useCache: false, ifNoneMatch: etag, ...auth() });
       if (!r) return { data: null };
       if (r.statusCode === 304) return { data: null, etag, notModified: true };
       return { data: JSON.parse(await text(r.stream)), etag: r.blob.etag };
@@ -157,6 +160,7 @@ function blobBackend(): Backend {
           contentType: "application/json",
           cacheControlMaxAge: 60,
           ...(etag ? { ifMatch: etag } : {}),
+          ...auth(),
         });
         return r.etag;
       } catch (e) {
@@ -166,17 +170,23 @@ function blobBackend(): Backend {
     },
     async putFile(key, body) {
       const { put } = await sdk;
-      await put(`${config.blobPrefix}/files/${key}`, body, { access: "private", allowOverwrite: true, addRandomSuffix: false, contentType: "text/plain" });
+      await put(`${config.blobPrefix}/files/${key}`, body, { access: "private", allowOverwrite: true, addRandomSuffix: false, contentType: "text/plain", ...auth() });
     },
     async getFile(key) {
       const { get } = await sdk;
-      const r = await get(`${config.blobPrefix}/files/${key}`, { access: "private" });
+      const r = await get(`${config.blobPrefix}/files/${key}`, { access: "private", ...auth() });
       return r?.statusCode === 200 ? text(r.stream) : undefined;
     },
   };
 }
 
-export const backend: Backend = config.blobToken ? blobBackend() : fileBackend();
+/**
+ * On Vercel a connected Blob store authenticates with the function's OIDC token,
+ * which is only visible in the incoming request. The route handler drops it here.
+ */
+export const blobAuth: { oidcToken?: string } = {};
+
+export const backend: Backend = config.blobToken || config.blobStoreId ? blobBackend() : fileBackend();
 
 // ----- the document and its sync -----
 

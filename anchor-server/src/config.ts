@@ -51,6 +51,8 @@ export const config = {
   dataDir: resolve(/*turbopackIgnore: true*/ process.env.DATA_DIR ?? resolve(/*turbopackIgnore: true*/ ROOT, ".data")),
   /** Set on Vercel when a Blob store is connected: the store then lives in Blob instead of DATA_DIR. */
   blobToken: process.env.BLOB_READ_WRITE_TOKEN,
+  /** Set when a Blob store is connected with OIDC (no read-write token). */
+  blobStoreId: process.env.BLOB_STORE_ID,
   blobPrefix: process.env.BLOB_PREFIX ?? "openanchor",
   /** Serverless: no long-running loops; background work runs after requests (see runtime.ts). */
   serverless: Boolean(process.env.VERCEL),

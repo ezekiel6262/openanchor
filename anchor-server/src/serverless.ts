@@ -8,6 +8,7 @@
 import type { AddressInfo } from "node:net";
 import { createApp } from "./server.ts";
 import { backgroundTick, beforeRequest, flush } from "./runtime.ts";
+import { blobAuth } from "./store.ts";
 
 let base: Promise<string> | undefined;
 
@@ -28,10 +29,17 @@ const HOP = ["connection", "keep-alive", "transfer-encoding", "content-length", 
 
 /** Forward a request for `path` (e.g. "/api/agents") to the anchor. */
 export async function handle(req: Request, path: string): Promise<Response> {
+  const oidc =
+    req.headers.get("x-vercel-oidc-token") ??
+    (process.env.BLOB_STORE_ID
+      ? await import("@vercel/oidc").then((m) => m.getVercelOidcToken()).catch(() => undefined)
+      : undefined);
+  if (oidc) blobAuth.oidcToken = oidc;
   await beforeRequest();
   const url = new URL(req.url);
   const headers = new Headers(req.headers);
   for (const h of HOP) headers.delete(h);
+  headers.delete("x-vercel-oidc-token");
   headers.set("x-forwarded-host", req.headers.get("x-forwarded-host") ?? url.host);
   headers.set("x-forwarded-proto", req.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", ""));
   const hasBody = req.method !== "GET" && req.method !== "HEAD";
