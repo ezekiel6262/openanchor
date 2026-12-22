@@ -224,3 +224,17 @@ describe("SEP-38", () => {
     assert.equal((await get(`/sep38/prices`)).status, 400);
   });
 });
+
+describe("store claims", () => {
+  test("only one of several concurrent claims on a record wins, and a fresh claim blocks later ones", async () => {
+    const { claim, db } = await import("../src/store.ts");
+    (db.sep24 as Record<string, unknown>)["claim-test"] = { id: "claim-test", kind: "withdrawal", status: "pending_user_transfer_start" };
+    const results = await Promise.all([1, 2, 3, 4].map(() => claim("sep24", "claim-test", "openClaim")));
+    assert.equal(results.filter(Boolean).length, 1);
+    assert.equal(await claim("sep24", "claim-test", "openClaim"), false);
+    assert.equal(await claim("sep24", "missing", "openClaim"), false);
+    // A claim whose owner died long ago can be taken over.
+    (db.sep24 as Record<string, { openClaim?: string }>)["claim-test"].openClaim = "dead:1";
+    assert.equal(await claim("sep24", "claim-test", "openClaim"), true);
+  });
+});

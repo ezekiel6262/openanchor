@@ -18,6 +18,8 @@ import { config } from "./config.ts";
 
 export interface Sep24Tx {
   id: string;
+  /** Set by the one instance that opens this withdrawal's escrow (see `claim`). */
+  openClaim?: string;
   kind: "deposit" | "withdrawal";
   status: string;
   account: string;
@@ -309,6 +311,40 @@ function adopt(merged: Flat, atStart: Flat) {
     }
   }
   if (!changedMeanwhile("horizonCursor")) db.horizonCursor = next.horizonCursor;
+}
+
+const INSTANCE = Math.random().toString(36).slice(2, 10);
+
+/**
+ * Claim a one-time job on a record (e.g. "open the escrow for this payment")
+ * so that only one instance does it. The claim is written with `ifMatch`
+ * against the latest document: of two instances racing, exactly one write
+ * lands. A claim older than `staleMs` (its owner died mid-job) can be taken over.
+ */
+export function claim(collection: (typeof COLLECTIONS)[number], id: string, field: string, staleMs = 180_000): Promise<boolean> {
+  const run = chain.then(async () => {
+    for (let attempt = 0; attempt < 6; attempt++) {
+      await doSync(0);
+      const rec = (db[collection] as Record<string, Record<string, unknown>>)[id];
+      if (!rec) return false;
+      const held = rec[field] as string | undefined;
+      if (held && Date.now() - Number(held.split(":")[1] ?? 0) < staleMs) return false;
+      rec[field] = `${INSTANCE}:${Date.now()}`;
+      const mine = flatten(db);
+      const next = await backend.write(unflatten(mine), etag);
+      if (next !== "conflict") {
+        etag = next;
+        base = mine;
+        return true;
+      }
+      // Someone wrote first: drop our claim and look again.
+      if (held === undefined) delete rec[field];
+      else rec[field] = held;
+    }
+    return false;
+  });
+  chain = run.catch(() => undefined);
+  return run;
 }
 
 let pending: NodeJS.Timeout | undefined;

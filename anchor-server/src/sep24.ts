@@ -35,7 +35,7 @@ import { send, submitAs } from "./chain.ts";
 import { agents, disputes, events, refreshAgent, refreshTrade, trades } from "./indexer.ts";
 import { match } from "./matching.ts";
 import { requireAuth, type AuthedRequest } from "./sep10.ts";
-import { db, recordTradeTx, save, tradeMeta, type Sep24Tx } from "./store.ts";
+import { claim, db, recordTradeTx, save, tradeMeta, type Sep24Tx } from "./store.ts";
 
 const horizon = new Horizon.Server(TESTNET.horizonUrl);
 const MIN = "1";
@@ -218,6 +218,8 @@ async function pollPayments() {
       (x) => x.kind === "withdrawal" && x.status === "pending_user_transfer_start" && x.memo === tx.memo,
     );
     if (!t) continue;
+    // Several instances can see this payment at once; only one may open its escrow.
+    if (!(await claim("sep24", t.id, "openClaim"))) continue;
     update(t, { status: "pending_anchor", stellarTxId: tx.hash, message: "Payment received. Locking it in escrow." });
     if (toUnits(p.amount) < toUnits(t.amount!)) {
       update(t, { status: "error", message: `Received ${p.amount} USDC, expected ${t.amount}.` });
