@@ -17,6 +17,7 @@ Built for **Stellar Hacks: Full Orbit**. Everything on the site is live: Circle'
 - [Live trades you can check](#live-trades-you-can-check)
 - [Setup in under 5 minutes](#setup-in-under-5-minutes)
 - [What's on-chain vs off-chain](#whats-on-chain-vs-off-chain)
+- [Network fees](#network-fees)
 - [Testing with a real SEP-24 wallet](#testing-with-a-real-sep-24-wallet)
 - [Tests](#tests)
 - [Repository layout](#repository-layout)
@@ -210,6 +211,31 @@ What is real and what isn't, stated plainly:
 - **SEP-24 funder model.** For third-party wallets the anchor account is the escrow funder and signs releases when the user confirms on the hosted page. The trade, bond lock and slashing are the same as in the native app.
 - **Passkey wallet.** A local ed25519 key is AES-encrypted with a key derived from the WebAuthn PRF extension. Without PRF support, the passkey only gates unlocking the stored key. The roadmap is a secp256r1 smart-wallet contract so the passkey signs directly.
 
+## Network fees
+
+Measured on the cash-meetup trade #18 (25 USDC), 22 Dec 2026:
+
+| Call | Fee charged | Of which rent |
+|---|---|---|
+| `open_trade` | [68.90 XLM](https://stellar.expert/explorer/testnet/tx/d22453fda84339a93164e9a813d656383faa00f8fbbb41ee7d2e595c3a2c6a33) | 68.897 XLM |
+| `accept` | [0.0005 XLM](https://stellar.expert/explorer/testnet/tx/eb27029a8866c17e812be84c17dafac0b2a39a094c4411f32a77744761ae4e22) | — |
+| `mark_sent` | [4.05 XLM](https://stellar.expert/explorer/testnet/tx/2b3f9d43ef4e8a45f7c9e02194e67e1a544906a33545651a213f447ab04f4ed6) | 4.053 XLM |
+| `release` | [0.0075 XLM](https://stellar.expert/explorer/testnet/tx/f2c14110c047c5bdd56eacbd68ccdef600a03a0830bfea162e4dc7668d9048ad) | — |
+| Point-of-sale payment (classic USDC payment) | [0.00001 XLM](https://stellar.expert/explorer/testnet/tx/96dcea04c769d3d8a0608352b0d9a2607d938e5c0fd74f0b6b43fc55e9b2cc9b) | — |
+
+**Nearly all of it is rent, and testnet rent is unusually expensive right now.** Soroban charges rent up front to keep contract data on the ledger, priced per KB per ledger. Above a network's storage target, the price grows steeply:
+
+| | Live Soroban state | Target | Rent price per KB (stroops) |
+|---|---|---|---|
+| Testnet | 7.17 GB | 7.0 GB (over by 2.5%) | ≈ 3,370,000 |
+| Mainnet | 1.66 GB | 3.0 GB | 1,000 (the floor) |
+
+(State sizes and settings read from each network's config entries with `getLedgerEntries`, 22 Dec 2026.)
+
+Opening a trade creates one 640-byte trade record. The contract keeps it alive for 30 days, and `mark_sent` pays the rent for the receipt hash it adds. At mainnet prices, with mainnet's 120-day minimum lifetime for new data, the same record costs about 0.1 XLM. So the estimate for a whole trade on mainnet is **about 0.1 XLM**, with the contracts as they are. Computation and the other ledger writes cost under 0.01 XLM on both networks.
+
+Testnet XLM is free from Friendbot, so the high testnet rent costs nothing real. The fees are kept as they are, so every transaction on this page is a normal, unsubsidized one.
+
 ## Testing with a real SEP-24 wallet
 
 The [SDF demo wallet](https://demo-wallet.stellar.org) needs a public **https** home domain:
@@ -308,3 +334,5 @@ Useful knobs:
 - **SEP-12 KYC** to set the Verified tier automatically, instead of the operator.
 - **SEP-31** cross-border payouts through the same agent network.
 - Per-corridor FX from local market data, on top of the mid-market feed.
+- **Leaner storage before mainnet:** an admin-gated `upgrade` entry point in each contract (they can't be upgraded today, so a change means new contract addresses), a compact trade record, and lifetimes matched to the trade and dispute windows.
+- **Itemized point-of-sale receipts:** line items with quantities, and the purchase in the customer's activity.
