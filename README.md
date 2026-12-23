@@ -11,6 +11,11 @@
 
 An agent can only take trades their free bond covers. If an agent cheats and loses the dispute, the bond pays the user back.
 
+**Who it's for:**
+- **People who hold USDC on Stellar** and need local money, or the other way round, where there's no licensed anchor nearby.
+- **People who already move money for others:** shopkeepers, kiosk owners, mobile-money agents and traders, who can earn fees as cash agents.
+- **Stellar wallets** that want cash-in and cash-out for their users by adding one home domain.
+
 To any Stellar wallet the whole network looks like **one anchor**. It speaks SEP-1, SEP-10, SEP-24, SEP-38 and SEP-7, so a wallet adds one home domain and its users can reach every agent behind it, or pay any agent by scanning its QR.
 
 **Demo video (2:04):** https://youtu.be/WS2KJUJopLY
@@ -26,7 +31,7 @@ Built for **Stellar Hacks: Full Orbit**. Everything on the site is live: Circle'
 - [How it works](#how-it-works)
 - [Contracts on testnet](#contracts-on-testnet)
 - [Live trades you can check](#live-trades-you-can-check)
-- [Setup in under 5 minutes](#setup-in-under-5-minutes)
+- [How to run](#how-to-run)
 - [What's on-chain vs off-chain](#whats-on-chain-vs-off-chain)
 - [Network fees](#network-fees)
 - [Testing with a real SEP-24 wallet](#testing-with-a-real-sep-24-wallet)
@@ -173,16 +178,23 @@ The same agent then took trade #19 and went quiet; the user won the dispute and 
 
 The rule that an agent can't take a trade bigger than its free bond (`InsufficientFreeBond`, `OverTierLimit`) is enforced by the contract and covered by the contract tests below.
 
-## Setup in under 5 minutes
+## How to run
 
-You need Node 22 and npm. No Rust is needed: the deploy script uses the committed wasm unless you rebuild it.
+**No setup:** the whole thing is live at <https://openanchor.vercel.app> (app at <https://openanchor.vercel.app/app>).
+
+**Locally:** you need Node 22 and npm. No Rust, no accounts and no environment variables: the first run creates its own testnet keys with Friendbot and deploys its own copy of the three contracts from the committed wasm.
 
 ```bash
 git clone https://github.com/ezekiel6262/openanchor && cd openanchor
-npm install                 # under a minute
-npm run deploy              # ~1 min: Friendbot-funds new keys, deploys the 3 contracts against Circle's testnet USDC
-npm run build && npm start  # app + anchor on http://localhost:3000
+npm install
+npm run demo        # first run: deploys the contracts (~1 min), then builds and starts on http://localhost:3000
 ```
+
+`npm run demo` is `npm run deploy` (only if `.data/keys.json` doesn't exist yet), then `npm run build && npm start`.
+
+**Environment variables:** none are needed to run locally; the server reads the keys `npm run deploy` writes to `.data/keys.json` (gitignored). For hosting, the variables are listed under [Hosting](#hosting); `npm run -w scripts print-env` prints them. Optional: `PORT` (default 3000), `DATA_DIR`, `FX_FEED_URL`.
+
+**What's real and what isn't:** everything on Stellar is real (contracts, USDC, bonds, escrow, slashing). The fiat leg can't be on a testnet, so the bank, mobile-money or cash payment happens between the user and the agent, outside the app. Disputes are ruled by one testnet arbiter key. See [What's on-chain vs off-chain](#whats-on-chain-vs-off-chain) and [Limits and roadmap](#limits-and-roadmap).
 
 Open <http://localhost:3000> for the landing page, or <http://localhost:3000/app> for the app. Create a wallet with a passkey (or a browser wallet). Onboarding funds it with Friendbot XLM, adds the Circle USDC trustline, and swaps 1,000 XLM for USDC on the testnet DEX (about 2,100 USDC). To trade you need an agent: open **Agent mode** in a second browser profile, register and lock a bond, and that profile serves the first profile's cash-outs. More USDC: <https://faucet.circle.com> (Stellar testnet).
 
