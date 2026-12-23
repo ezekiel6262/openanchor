@@ -13,7 +13,7 @@ An agent can only take trades their free bond covers. If an agent cheats and los
 
 To any Stellar wallet the whole network looks like **one anchor**. It speaks SEP-1, SEP-10, SEP-24, SEP-38 and SEP-7, so a wallet adds one home domain and its users can reach every agent behind it, or pay any agent by scanning its QR.
 
-**Demo video (1:50):** https://youtu.be/f5WZFIeYnq8
+**Demo video (2:04):** https://youtu.be/WS2KJUJopLY
 
 **Live on testnet:** https://openanchor.vercel.app. The app, the API and the anchor (stellar.toml at https://openanchor.vercel.app/.well-known/stellar.toml) are one deployment. Any SEP-24 wallet on testnet can use `openanchor.vercel.app` as its home domain.
 
