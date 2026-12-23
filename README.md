@@ -4,6 +4,8 @@
 
 To any Stellar wallet the whole network looks like **one anchor**. It speaks SEP-1, SEP-10, SEP-24 and SEP-38, so a wallet adds one home domain and its users can reach every agent behind it.
 
+**Demo video (1:50):** https://youtu.be/f5WZFIeYnq8
+
 **Live on testnet:** https://openanchor.vercel.app. The app, the API and the anchor (stellar.toml at https://openanchor.vercel.app/.well-known/stellar.toml) are one deployment. Any SEP-24 wallet on testnet can use `openanchor.vercel.app` as its home domain.
 
 Built for **Stellar Hacks: Full Orbit**. Everything on the site is live: Circle's testnet USDC, real Soroban contracts, live exchange rates, and only agents who registered and locked a bond themselves. There are no bot agents, no seeded data and no faucet. New wallets buy USDC with testnet XLM on the Stellar DEX. The one thing a testnet can't do is move fiat, so the bank or cash leg is between the user and the agent (see [What's on-chain vs off-chain](#whats-on-chain-vs-off-chain)).
