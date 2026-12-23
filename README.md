@@ -273,8 +273,9 @@ For a local run without a domain, `npm run -w scripts sep24` performs exactly wh
 
 ## Tests
 
-```
-npm test
+```bash
+npm run -ws --if-present test   # shared package and anchor server: no Rust needed
+npm test                        # everything, including the Soroban contract tests (needs Rust)
 ```
 
 - **Contracts (26 tests, `contracts/tests/tests/flows.rs`)**, real token contracts, auth recorded:
@@ -283,8 +284,8 @@ npm test
   - **timeout refund**; no refund after `mark_sent`; unpaid cash-in expiry
   - **dispute won** (refund + slash), **dispute lost**, cash-in dispute, party checks, evidence window, no dispute on finished trades
   - unbonding can't dodge a slash; slash reaches unbonding funds; operator-only entry points; reputation counters; anchor-funded cash-out refund/dispute/release
-- **Shared package (5 tests):** amount math, method flags, contract error decoding, no quotes without a live rate.
-- **Anchor server (12 tests, `anchor-server/test/server.test.ts`):** stellar.toml; SEP-10 challenge validity, a signed login, and rejected unsigned or wrongly signed challenges; SEP-24 auth, the interactive withdraw flow, view-token checks, refusing an agent whose bond is too small, per-user isolation; matching filters and sorts; SEP-38 info, price and validation.
+- **Shared package (8 tests):** amount math, method flags, contract error decoding, no quotes without a live rate, SEP-7 signing (signed, tampered, wrong key, not SEP-7).
+- **Anchor server (18 tests, `anchor-server/test/server.test.ts`):** stellar.toml; SEP-10 challenge validity, a signed login, and rejected unsigned or wrongly signed challenges; SEP-24 auth, the interactive withdraw flow, view-token checks, refusing an agent whose bond is too small, per-user isolation; matching filters and sorts; SEP-38 info, price and validation; cash points (only the agent can publish its own); point of sale (USDC pricing, sign-in and trustline checks, sales and purchases lists).
 
 Every flow was also run on the live site in Chromium, with a real agent in its own browser (see [Live trades you can check](#live-trades-you-can-check)).
 
