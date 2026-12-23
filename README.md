@@ -1,8 +1,17 @@
 # OpenAnchor
 
-**Anyone can be an anchor.** OpenAnchor turns everyday people into bonded cash-in and cash-out agents for Stellar. Each agent locks a USDC bond in a Soroban contract. Every trade sits in Soroban escrow, and an agent can only take trades their free bond covers. If an agent cheats and loses the dispute, the bond pays the user back.
+**Anyone can be an anchor.** Where Stellar's USDC matters most, money moves through people: shopkeepers, kiosk owners, mobile-money agents and local traders. OpenAnchor turns them into **bonded cash agents** on Stellar. Before taking anyone's money, an agent locks a USDC bond in a Soroban contract, and loses it if they cheat.
 
-To any Stellar wallet the whole network looks like **one anchor**. It speaks SEP-1, SEP-10, SEP-24 and SEP-38, so a wallet adds one home domain and its users can reach every agent behind it.
+| A cash agent offers | What happens | How the user is protected |
+|---|---|---|
+| **Cash out** | USDC to local money: cash in hand, or a payout to any bank or mobile-money account | Soroban escrow and the agent's bond |
+| **Cash in** | Local money to USDC | Soroban escrow, funded by the agent |
+| **Cash point** | The agent's shop, kiosk or stall, with its area and hours | Only agents with a cash point are offered for cash meetups |
+| **Payments** | The agent, or any shop, charges a local price with a signed SEP-7 QR; the customer pays USDC from any Stellar wallet | The signature is checked against stellar.toml; both sides get a receipt |
+
+An agent can only take trades their free bond covers. If an agent cheats and loses the dispute, the bond pays the user back.
+
+To any Stellar wallet the whole network looks like **one anchor**. It speaks SEP-1, SEP-10, SEP-24, SEP-38 and SEP-7, so a wallet adds one home domain and its users can reach every agent behind it, or pay any agent by scanning its QR.
 
 **Demo video (1:50):** https://youtu.be/f5WZFIeYnq8
 
@@ -52,7 +61,7 @@ Built for **Stellar Hacks: Full Orbit**. Everything on the site is live: Circle'
 
 **Cash meetups and cash points:** an agent who pays out in cash publishes a **cash point**: the shop, kiosk or stall where users find them, with the area and opening hours. Only agents with a cash point are listed when a user picks "Cash meetup", and the cash point shows on the agent's card, its profile and the trade screen ("Meet at"). The agent saves it with a SEP-10 sign-in: the wallet signs a challenge transaction, which is never submitted and costs nothing. At the counter, the user counts the notes, then shows the release QR code; the agent scans it to collect the USDC. The USDC stays in escrow until the user has the cash in hand.
 
-**Point of sale (SEP-7):** any wallet can take payments, agent or not. On **Charge**, the merchant types a price in local money; the anchor prices it in USDC at the live rate (held 15 minutes) and returns a `web+stellar:pay` request with a unique memo, signed with the key `stellar.toml` publishes as `URI_REQUEST_SIGNING_KEY`. The merchant shows it as a QR code. The customer pays it from OpenAnchor (**Scan**, or **Pay** with a pasted link; the app checks the signature against the origin's `stellar.toml` first) or from any SEP-7 wallet. The USDC goes straight to the merchant: no escrow and nothing held by OpenAnchor. The anchor marks the charge paid when Horizon shows a USDC payment to the merchant with that memo, and the merchant's screen turns green. Each sale gets a receipt page (`/app/sale/<id>`) that both sides can open and share: shop, item, local price, USDC paid, rate, time, memo and the payment on the ledger. After paying, the customer's app asks the anchor to record the charge by its memo, so the sale is recorded even if the shop's screen was closed; purchases and sales are listed in Activity. OpenAnchor can also register as the browser's `web+stellar:` handler. For bigger purchases where the customer wants protection, the escrow flow above works the same with goods instead of cash.
+**Payments (SEP-7):** any wallet can take payments, agent or not. On **Charge**, the merchant types a price in local money; the anchor prices it in USDC at the live rate (held 15 minutes) and returns a `web+stellar:pay` request with a unique memo, signed with the key `stellar.toml` publishes as `URI_REQUEST_SIGNING_KEY`. The merchant shows it as a QR code. The customer pays it from OpenAnchor (**Scan**, or **Pay** with a pasted link; the app checks the signature against the origin's `stellar.toml` first) or from any SEP-7 wallet. The USDC goes straight to the merchant: no escrow and nothing held by OpenAnchor. The anchor marks the charge paid when Horizon shows a USDC payment to the merchant with that memo, and the merchant's screen turns green. Each sale gets a receipt page (`/app/sale/<id>`) that both sides can open and share: shop, item, local price, USDC paid, rate, time, memo and the payment on the ledger. After paying, the customer's app asks the anchor to record the charge by its memo, so the sale is recorded even if the shop's screen was closed; purchases and sales are listed in Activity. OpenAnchor can also register as the browser's `web+stellar:` handler. For bigger purchases where the customer wants protection, the escrow flow above works the same with goods instead of cash.
 
 **Cash in (local money → USDC):** the same flow in reverse. The agent locks their own USDC in escrow for the user, the user hands over the cash, and the agent signs the release. If the user never pays, the trade expires and the agent is not blamed.
 
