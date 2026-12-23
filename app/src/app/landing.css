@@ -2,10 +2,8 @@
 .lp a { color: inherit; text-decoration: none; }
 .lp .wrap { max-width: 1240px; margin: 0 auto; padding: 0 24px; box-sizing: border-box; }
 .lp header { border-bottom: 1px solid #eeeeea; }
-.lp header .wrap { padding-top: 18px; padding-bottom: 18px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.lp header .wrap { padding-top: 18px; padding-bottom: 18px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: nowrap; }
 .lp .brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 700; font-size: 20px; letter-spacing: -0.02em; }
-.lp nav { display: flex; gap: 28px; flex-wrap: wrap; font-size: 14px; font-weight: 500; }
-.lp nav a { color: #444; }
 .lp .cta { height: 44px; padding: 0 18px; border-radius: 14px; background: var(--ink); color: #fff !important; font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; gap: 8px; }
 .lp .cta.big { height: 56px; padding: 0 24px; border-radius: 18px; font-size: 16px; }
 .lp .cta.yellow { background: var(--accent); color: var(--ink) !important; }

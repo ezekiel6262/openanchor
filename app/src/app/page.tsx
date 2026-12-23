@@ -40,12 +40,6 @@ export default function Landing() {
       <header>
         <div className="wrap">
           <div className="brand"><Logo size={36} /> OpenAnchor</div>
-          <nav>
-            <a href="#how">How it works</a>
-            <a href="#agents">Become an agent</a>
-            <a href="#protection">Protection</a>
-            <a href="#developers">Developers</a>
-          </nav>
           <Link className="cta" href="/app">Launch app</Link>
         </div>
       </header>
